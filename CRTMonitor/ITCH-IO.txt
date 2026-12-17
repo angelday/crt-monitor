@@ -1,0 +1,14 @@
+Making C64 or arcade pixel art in [Aseprite](https://www.aseprite.org/)? CRT Monitor lets you see a calibrated CRT display preview as you work, directly in the editor. Preview, tune the monitor settings, and even export a rendered PNG.
+
+- Two fantastic CRT filters: the most authentic C64 CRT rendering directly ported from VICE 3.10 and MAME's CRT-Geom Deluxe renderer for arcade and 16-bit pixel art
+- Color, Contrast, and Brightness controls
+- Aspect ratio support
+- A brush preview that follows your editing position and a floating 2x detail view for a closer look
+- In C64 mode bitmap validation and color-clash highlights both in the editor and monitor
+- In C64 mode support for interlaced graphics
+
+Available for macOS 15+, Windows x64, and Linux x86-64. Aseprite required.
+
+Install through Edit → Preferences → Extensions → Add Extension, then choose View → CRT Monitor... or press Ctrl+Shift+M with an artwork document open. Choose VICE for C64 art or MAME for other pixel art.
+
+Pixel away!

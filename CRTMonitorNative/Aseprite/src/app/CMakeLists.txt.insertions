@@ -1,0 +1,21 @@
+sha256 992e038d7775215b331c2a7c9b96077cee16ec59c5160ea87fac69a89f812c6f
+after 853 19
+
+set(CRTDISPLAYKIT_DIR "" CACHE PATH "Path to CRTDisplayKit's Cpp directory, for CRT Monitor Native")
+if(CRTDISPLAYKIT_DIR)
+  set(CRTDISPLAYKIT_VIEWER OFF)
+  add_subdirectory("${CRTDISPLAYKIT_DIR}" crt-core EXCLUDE_FROM_ALL)
+  # CRTDisplayKit needs C++20; Aseprite builds as C++17, so only this library sees its headers.
+  add_library(crt-preview STATIC crt/monitor_frame.cpp)
+  if(APPLE)
+    target_sources(crt-preview PRIVATE crt/mac_presenter.mm)
+    set_source_files_properties(crt/mac_presenter.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  endif()
+  target_compile_features(crt-preview PRIVATE cxx_std_20)
+  target_link_libraries(crt-preview PRIVATE crtdisplaykit laf-os)
+  target_sources(app-lib PRIVATE crt/monitor_view.cpp)
+  target_link_libraries(app-lib crt-preview)
+  target_compile_definitions(app-lib PRIVATE WITH_CRT_PREVIEW)
+  add_executable(crt-monitor-probe EXCLUDE_FROM_ALL crt/monitor_probe.cpp)
+  target_link_libraries(crt-monitor-probe PRIVATE app-lib crt-preview)
+endif()

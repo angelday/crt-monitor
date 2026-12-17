@@ -1,0 +1,5 @@
+sha256 d3257da9b3f14e06e2d9c2564dbc0f8f68eca1cb7b3cf6e8fabc8aa0440bf7e7
+after 21 1
+#include "ui/before_display_flip.h"
+after 308 1
+  beforeDisplayFlip()();

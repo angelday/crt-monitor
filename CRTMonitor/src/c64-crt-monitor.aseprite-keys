@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keyboard version="1">
+  <commands>
+    <key command="C64PictureWorkshop" shortcut="Ctrl+Shift+M" />
+    <key command="C64ToggleClashLayer" shortcut="6" />
+    <key command="C64ToggleUntouchedCellsLayer" shortcut="7" /> <!-- angelday -->
+    <key command="C64ToggleSwitchLayer" shortcut="8" /> <!-- angelday -->
+  </commands>
+</keyboard>

@@ -1,0 +1,40 @@
+sha256 d51db848475568efc672a77e2e8acd8a5cbb8f5678c92e059403dbb54fb1c4e3
+after 587 38
+// static
+ImageRef ExpandCelCanvas::wholeDestCanvas(const Image* image)
+{
+  const ExpandCelCanvas* canvas = singleton;
+  if (!canvas || !image || canvas->m_dstImage.get() != image || !canvas->m_layer ||
+      canvas->m_layer->isTilemap())
+    return nullptr;
+  // A new cel has no pixels of its own: the canvas starts transparent.
+  return wholeCanvas(image,
+                     canvas->m_validDstRegion,
+                     canvas->m_bounds.origin(),
+                     canvas->m_celCreated ? nullptr : canvas->m_celImage.get(),
+                     canvas->m_origCelPos);
+}
+
+// static
+ImageRef ExpandCelCanvas::wholeCanvas(const Image* dst,
+                                      const gfx::Region& validDst,
+                                      const gfx::Point& dstOrigin,
+                                      const Image* src,
+                                      const gfx::Point& srcOrigin)
+{
+  ImageRef whole(Image::createCopy(dst));
+  if (src && src->pixelFormat() == whole->pixelFormat()) {
+    gfx::Region rest(whole->bounds());
+    rest.createSubtraction(rest, validDst);
+    for (const auto& rc : rest)
+      whole->copy(src,
+                  gfx::Clip(rc.x,
+                            rc.y,
+                            rc.x + dstOrigin.x - srcOrigin.x,
+                            rc.y + dstOrigin.y - srcOrigin.y,
+                            rc.w,
+                            rc.h));
+  }
+  return whole;
+}
+
