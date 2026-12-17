@@ -2,3 +2,6 @@ sha256 e0efb185e3d23a1b07a0f15126e87aa47d93aeb6b417ea8dec79a66d57bfe8c8
 after 979 2
     if (m_layerFilter && !m_layerFilter(layer))
       continue;
+after 1057 2
+          if (m_celSource)
+            m_celSource(layer, cel, celImage, celBounds);

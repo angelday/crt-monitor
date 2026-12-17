@@ -4213,16 +4213,11 @@ makeActiveFrameImage = function()
   end)
 end
 
--- A monitor is live when Aseprite has the native view and the document needs
--- nothing only the helper's path does: laced pictures and visible reference
--- cels keep the helper's render.
+-- A monitor is live when Aseprite has the native view and the picture is not
+-- laced: VICE renders a laced picture's two phases only through the helper.
 function live.eligible(sprite, frameNumber)
   if not CRTMonitor or CRTMonitor.version ~= 1 or not sprite or not frameNumber then return false end
-  if laced.intent and emulation ~= "MAME" then return false end
-  for _, placement in ipairs(referencePlacements(sprite, frameNumber)) do
-    if placement then return false end
-  end
-  return true
+  return not (laced.intent and emulation ~= "MAME")
 end
 
 -- Every annotation layer, which the monitor leaves out as withPreviewArtwork does.

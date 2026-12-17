@@ -6,7 +6,7 @@ This repository holds CRT Monitor, the Aseprite extension in `CRTMonitor/`, and 
 
 Both render through CRTDisplayKit, an independent GPL-2.0-or-later repository, normally checked out beside this one at `../CRTDisplayKit`. The extension reaches it only through the `crtdisplaykit` helper it bundles; CRT Monitor Native compiles its C++ core into Aseprite. Changes CRTDisplayKit needs belong in that repository, under its own working agreement.
 
-The extension works in any Aseprite and uses CRT Monitor Native only when `CRTMonitor.version` matches. Keep the helper's path complete: stock Aseprite, laced pictures, and documents with visible reference cels always use it, and Export always writes the helper's render.
+The extension works in any Aseprite and uses CRT Monitor Native only when `CRTMonitor.version` matches. Keep the helper's path complete: stock Aseprite and laced pictures always use it, and Export always writes the helper's render.
 
 ## Documentation style
 

@@ -19,6 +19,7 @@
 #include "app/util/expand_cel_canvas.h"
 #include "base/log.h"
 #include "doc/algorithm/resize_image.h"
+#include "doc/cel.h"
 #include "doc/image.h"
 #include "doc/image_ref.h"
 #include "doc/layer.h"
@@ -53,14 +54,59 @@ namespace app::crt {
 
 // MARK: Frames
 
+namespace {
+
+// Whether the frame has a reference cel the plugin draws: on a visible reference layer that is not left out, in
+// visible groups.
+bool hasVisibleReference(const doc::LayerGroup* group,
+                         const std::set<doc::ObjectId>& excluded,
+                         doc::frame_t frame)
+{
+  for (const doc::Layer* layer : group->layers()) {
+    if (!layer->isVisible() || excluded.count(layer->id()))
+      continue;
+    if (layer->isGroup()) {
+      if (hasVisibleReference(static_cast<const doc::LayerGroup*>(layer), excluded, frame))
+        return true;
+    }
+    else if (layer->isReference() && layer->cel(frame)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+RGBAImage rgbaOf(const doc::Image* image)
+{
+  const int w = image->width(), h = image->height();
+  RGBAImage result{ w, h, std::vector<uint8_t>(size_t(w) * h * 4) };
+  for (int y = 0; y < h; ++y) {
+    auto row = reinterpret_cast<const uint32_t*>(image->getPixelAddress(0, y));
+    uint8_t* out = result.rgba.data() + size_t(y) * w * 4;
+    for (int x = 0; x < w; ++x, out += 4) {
+      out[0] = doc::rgba_getr(row[x]);
+      out[1] = doc::rgba_getg(row[x]);
+      out[2] = doc::rgba_getb(row[x]);
+      out[3] = doc::rgba_geta(row[x]);
+    }
+  }
+  return result;
+}
+
+} // namespace
+
 MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
                                      doc::frame_t frame,
                                      const std::set<doc::ObjectId>& excluded,
                                      bool indexed,
                                      Editor* editor)
 {
-  // As the plugin's Image:drawSprite composites, without its reference and annotation layers.
+  // As the plugin's preview composite: its annotation layers left out, and each visible reference cel drawn as an
+  // ordinary cel at its place on the canvas, from its own pixels resized there nearest-neighbor.
   const int w = sprite->width(), h = sprite->height();
+  const bool references = hasVisibleReference(sprite->root(), excluded, frame);
+  // Holds the resized reference images while the render draws them.
+  std::vector<doc::ImageRef> placedReferences;
   render::Render render;
   render.setNewBlend(true);
   render.setComposeGroups(Preferences::instance().experimental.composeGroups());
@@ -85,23 +131,46 @@ MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
     }
   }
 
+  if (references) {
+    render.setCelSource([&placedReferences](const doc::Layer* layer,
+                                            const doc::Cel* cel,
+                                            const doc::Image*& image,
+                                            gfx::RectF& bounds) {
+      if (!layer->isReference() || image != cel->image())
+        return;
+      const gfx::Rect place = cel->bounds();
+      if (image->width() != place.w || image->height() != place.h) {
+        doc::ImageRef placed(doc::Image::create(image->pixelFormat(), place.w, place.h));
+        placed->setMaskColor(image->maskColor());
+        doc::algorithm::resize_image(const_cast<doc::Image*>(image), placed.get(),
+                                     doc::algorithm::RESIZE_METHOD_NEAREST_NEIGHBOR, nullptr, nullptr,
+                                     image->maskColor());
+        image = placed.get();
+        placedReferences.push_back(placed);
+      }
+      bounds = gfx::RectF(place);
+    });
+  }
+
   MonitorComposite result;
   doc::ImageRef rgb(doc::Image::create(doc::ImageSpec(doc::ColorMode::RGB, w, h)));
   doc::clear_image(rgb.get(), 0);
+  render.setRefLayersVisiblity(references);
   render.renderSprite(rgb.get(), sprite, frame, gfx::Clip(0, 0, 0, 0, w, h));
-  result.rgb = RGBAImage{ w, h, std::vector<uint8_t>(size_t(w) * h * 4) };
-  for (int y = 0; y < h; ++y) {
-    auto row = reinterpret_cast<const uint32_t*>(rgb->getPixelAddress(0, y));
-    uint8_t* out = result.rgb.rgba.data() + size_t(y) * w * 4;
-    for (int x = 0; x < w; ++x, out += 4) {
-      out[0] = doc::rgba_getr(row[x]);
-      out[1] = doc::rgba_getg(row[x]);
-      out[2] = doc::rgba_getb(row[x]);
-      out[3] = doc::rgba_geta(row[x]);
-    }
+  render.setRefLayersVisiblity(false);
+  result.rgb = rgbaOf(rgb.get());
+
+  // As the plugin chooses its path: reference cels that change the picture keep their own colors through the RGB
+  // composite, so only a frame they leave as it was keeps the managed palette's indices.
+  bool referencesShow = false;
+  if (references && indexed && sprite->pixelFormat() == doc::IMAGE_INDEXED) {
+    doc::ImageRef artwork(doc::Image::create(doc::ImageSpec(doc::ColorMode::RGB, w, h)));
+    doc::clear_image(artwork.get(), 0);
+    render.renderSprite(artwork.get(), sprite, frame, gfx::Clip(0, 0, 0, 0, w, h));
+    referencesShow = !doc::is_same_image(rgb.get(), artwork.get());
   }
 
-  if (indexed && sprite->pixelFormat() == doc::IMAGE_INDEXED) {
+  if (indexed && sprite->pixelFormat() == doc::IMAGE_INDEXED && !referencesShow) {
     doc::ImageRef image(doc::Image::create(doc::ImageSpec(doc::ColorMode::INDEXED, w, h, result.transparentIndex)));
     doc::clear_image(image.get(), result.transparentIndex);
     render.renderSprite(image.get(), sprite, frame, gfx::Clip(0, 0, 0, 0, w, h));

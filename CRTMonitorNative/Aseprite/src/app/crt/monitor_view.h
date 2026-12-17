@@ -46,7 +46,7 @@ class MacPresenter;
 // The document's frame as the monitor reads it, without the layers it leaves out.
 struct MonitorComposite {
   RGBAImage rgb;
-  std::vector<uint8_t> indices; // Only for a managed palette.
+  std::vector<uint8_t> indices; // Only for a managed palette, when no reference cel changes the frame.
   int transparentIndex = 16;
 };
 // With an editor, the composite also holds what that editor shows before the document does: the stroke being drawn
@@ -176,6 +176,7 @@ private:
   void onImagePixelsModified(DocEvent& ev) override { changed(); }
   void onExposeSpritePixels(DocEvent& ev) override { changed(); }
   void onPaletteChanged(DocEvent& ev) override { changed(); }
+  void onAfterLayerVisibilityChange(DocEvent& ev) override { changed(); }
   void onLayerOpacityChange(DocEvent& ev) override { changed(); }
   void onLayerBlendModeChange(DocEvent& ev) override { changed(); }
   void onLayerRestacked(DocEvent& ev) override { changed(); }

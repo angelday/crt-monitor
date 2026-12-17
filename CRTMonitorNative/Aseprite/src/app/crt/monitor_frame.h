@@ -51,8 +51,9 @@ struct MonitorSource {
   std::string reason;
 };
 
-// composite is the frame without annotation or reference layers. indices is the same frame composited into an
-// indexed image, empty unless the document's palette is managed; transparentIndex marks its empty pixels.
+// composite is the frame without annotation layers, its visible reference cels drawn as the plugin draws them.
+// indices is the same frame composited into an indexed image, empty unless the document's palette is managed and no
+// reference cel changes the frame; transparentIndex marks its empty pixels.
 MonitorSource prepareMonitorSource(const RGBAImage& composite,
                                    const std::vector<uint8_t>& indices,
                                    int transparentIndex,

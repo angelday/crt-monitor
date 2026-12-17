@@ -337,6 +337,17 @@ runCaseBody = function(name, sprite, profile, expect)
         and live.source.width == expect.sourceWidth and true or false, string.format("doubleWidth %s, source %d wide",
         tostring(view.doubleWidth), live.source and live.source.width or -1))
   end
+  if expect.referenceShows ~= nil then
+    -- drawSprite leaves reference layers out.
+    local artwork = Image(sprite.width, sprite.height, ColorMode.RGB)
+    artwork:drawSprite(sprite, 1)
+    local layers = {}
+    for _, layer in ipairs(sprite.layers) do
+      layers[#layers + 1] = layer.name .. (layer.isReference and " (reference)" or "")
+    end
+    check(name .. (expect.referenceShows and " shows its reference" or " hides its reference"),
+        (not pixelsEqual(live.source, artwork)) == expect.referenceShows, table.concat(layers, ", "))
+  end
   local liveInfo = infoLines()
   local liveClashes = clashLayerImage(sprite)
   -- The marks painter runs with a viewport, as the view calls it.
@@ -373,14 +384,20 @@ runCaseBody = function(name, sprite, profile, expect)
     check(name .. " shows without CRT processing", expect.raw == true, live.reason)
     check(name .. " classic runs no helper either", helperCalls == callsBefore)
     local drawn = classicCanvasImage(classic)
-    local resized = Image(live.source)
-    local width = live.source.width * profile.presentationScale
-    if profile.trueAspect ~= false then
-      width = math.ceil(string.unpack("f", string.pack("f", width * PAL_PIXEL_ASPECT)))
+    if expect.detailedReference then
+      -- The helper's monitor draws a reduced reference smoothly from its own pixels at the preview's size; the live
+      -- view shows the frame's composite.
+      check(name .. " classic draws its unprocessed preview", drawn ~= nil)
+    else
+      local resized = Image(live.source)
+      local width = live.source.width * profile.presentationScale
+      if profile.trueAspect ~= false then
+        width = math.ceil(string.unpack("f", string.pack("f", width * PAL_PIXEL_ASPECT)))
+      end
+      resized:resize { width = width, height = live.source.height * profile.presentationScale, method = "nearest" }
+      local same, why = pixelsEqual(drawn, resized)
+      check(name .. " unprocessed preview matches", same, why)
     end
-    resized:resize { width = width, height = live.source.height * profile.presentationScale, method = "nearest" }
-    local same, why = pixelsEqual(drawn, resized)
-    check(name .. " unprocessed preview matches", same, why)
   else
     check(name .. " renders with CRT processing", not expect.raw, live.reason)
     check(name .. " classic runs the helper", helperCalls == callsBefore + 1)
@@ -768,6 +785,116 @@ do
   monitor:close()
   first:close()
   second:close()
+end
+
+-- 10. Visible reference layers, which the live view draws as the helper's path does: each reference cel as an
+-- ordinary cel at its place on the canvas, resized there nearest-neighbor from its own pixels.
+-- A reference layer on top whose cel holds a width x height image of color(x, y) placed at place.width x
+-- place.height, as Aseprite places a reference it fits to the canvas: only the cel's bounds scale, and they may be
+-- fractional.
+local function addReference(sprite, width, height, color, place)
+  app.sprite = sprite
+  app.command.NewLayer { reference = true }
+  local reference = app.layer
+  local image = Image(width, height, sprite.colorMode)
+  for y = 0, height - 1 do
+    for x = 0, width - 1 do image:drawPixel(x, y, color(x, y)) end
+  end
+  sprite:newCel(reference, 1, image, Point(place.x, place.y))
+  reference:cel(1).image:resize { width = place.width, height = place.height, pivot = place.pivot }
+  if place.then_width then
+    -- A second resize scales the bounds the first left, so the size turns fractional too.
+    reference:cel(1).image:resize { width = place.then_width, height = place.then_height }
+  end
+  reference.stackIndex = #sprite.layers
+  return reference
+end
+-- The picture's own layer as an ordinary one, so a reference can go beneath it.
+local function withoutBackground(sprite)
+  if sprite.backgroundLayer then
+    app.sprite = sprite
+    app.layer = sprite.backgroundLayer
+    app.command.LayerFromBackground()
+  end
+end
+local function pictureColors(sprite, count)
+  local colors, seen = {}, {}
+  for pixel in sprite.cels[1].image:pixels() do
+    local v = pixel()
+    if not seen[v] then seen[v] = true; colors[#colors + 1] = v end
+    if #colors == count then break end
+  end
+  return colors
+end
+-- Neighbors differ, so any other sampling of the reduction shows.
+local function pattern(x, y) return (x * 7 + y * 3 + (x * y) % 5) % 4 end
+local function gradient(x, y) return app.pixelColor.rgba(x % 256, y % 256, (x * 3 + y) % 256, 255) end
+local fitted = { x = 3, y = 0, width = 318, height = 200, pivot = Point(2, 2) }
+-- Bounds about -20.5, -15.6, 643.2 x 406.8, where Aseprite's own reference drawing samples other pixels than the
+-- helper's path does.
+local overhanging = { x = -20, y = -15, width = 700, height = 440, pivot = Point(7, 9), then_width = 600,
+  then_height = 380 }
+local viceProfile = { emulation = "VICE", presentationScale = 2, trueAspect = true, twoToOnePixels = false,
+  autoRefresh = true, clashCheck = false, cellOutline = false, bitmapMode = "Multicolor", managedPalette = false,
+  viceBrightness = 100, viceContrast = 125, viceSaturation = 125, viciiModel = "8565" }
+do
+  local sprite = picture()
+  withoutBackground(sprite)
+  local reference = addReference(sprite, 653, 411, gradient, fitted)
+  reference.stackIndex = 1
+  runCase("reference-covered", sprite, viceProfile, { referenceShows = false })
+  reference.stackIndex = #sprite.layers
+  runCase("reference-detailed-unprocessed", sprite, viceProfile, { raw = true, detailedReference = true,
+    referenceShows = true })
+  runCase("reference-mame", sprite, { emulation = "MAME", presentationScale = 2, trueAspect = true,
+    twoToOnePixels = false, autoRefresh = true, clashCheck = false, cellOutline = false, bitmapMode = "Multicolor" },
+    { referenceShows = true })
+  reference.isVisible = false
+  runCase("reference-hidden", sprite, viceProfile, { referenceShows = false })
+  sprite:deleteLayer(reference)
+  local colors = pictureColors(sprite, 4)
+  reference = addReference(sprite, 653, 411, function(x, y) return colors[pattern(x, y) % #colors + 1] end, fitted)
+  runCase("reference-c64-colors-reduced", sprite, viceProfile, { referenceShows = true })
+  sprite:deleteLayer(reference)
+  reference = addReference(sprite, 653, 411, function(x, y) return colors[pattern(x, y) % #colors + 1] end,
+    overhanging)
+  local bounds = reference:cel(1).bounds
+  check("the overhanging reference's bounds", bounds.x == -20 and bounds.y == -15 and bounds.width == 643
+      and bounds.height == 406, string.format("%d,%d %dx%d", bounds.x, bounds.y, bounds.width, bounds.height))
+  runCase("reference-c64-colors-overhanging", sprite, viceProfile, { referenceShows = true })
+  sprite:deleteLayer(reference)
+  local group = sprite:newGroup()
+  reference = addReference(sprite, 100, 80, gradient, { x = 10, y = 20, width = 250, height = 179 })
+  reference.parent = group
+  reference.opacity = 160
+  reference.blendMode = BlendMode.MULTIPLY
+  runCase("reference-enlarged-in-group", sprite, viceProfile, { raw = true, referenceShows = true })
+  sprite:close()
+end
+-- A managed indexed document keeps its indices while its references change nothing, then takes the RGB composite.
+do
+  local sprite = picture()
+  local colors = pictureColors(sprite, 16)
+  local palette = Palette(17)
+  for index = 0, 16 do
+    local v = colors[index + 1] or colors[1]
+    palette:setColor(index, Color { r = app.pixelColor.rgbaR(v), g = app.pixelColor.rgbaG(v), b = app.pixelColor.rgbaB(v), a = 255 })
+  end
+  palette:setColor(16, Color { r = 0, g = 0, b = 0, a = 0 })
+  sprite:setPalette(palette)
+  app.sprite = sprite
+  app.command.ChangePixelFormat { format = "indexed" }
+  sprite.transparentColor = 16
+  withoutBackground(sprite)
+  local reference = addReference(sprite, 653, 411, pattern, fitted)
+  reference.stackIndex = 1
+  local profile = { emulation = "VICE", presentationScale = 2, trueAspect = true, twoToOnePixels = false,
+    autoRefresh = true, clashCheck = true, cellOutline = false, bitmapMode = "Multicolor", managedPalette = true,
+    viceBrightness = 100, viceContrast = 125, viceSaturation = 125, viciiModel = "8565" }
+  runCase("reference-managed-covered", sprite, profile)
+  reference.stackIndex = #sprite.layers
+  runCase("reference-managed-showing", sprite, profile)
+  sprite:close()
 end
 
 for _, line in ipairs(results) do print(line) end
