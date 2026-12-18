@@ -58,7 +58,7 @@ The extension uses CRT Monitor Native only when `CRTMonitor.version` is `1`.
 | `CRTMonitor.render(image, settings [, palette])` | The helper's `--render` of an image, in process. |
 | `CRTMonitor.indexed(image [, palette])` | The helper's canonical C64 indices, 16 where transparent. |
 | `CRTMonitor.palette(settings)` | The helper's `--palette` for `settings.vice`. |
-| `CRTMonitor.source(sprite, frame, settings)` | The picture the live view renders for a frame, with `settings.exclude` layer ids left out and visible reference cels drawn as the extension draws them, and whether it is unprocessed and why. |
+| `CRTMonitor.source(sprite, frame, settings)` | The picture the live view renders for a frame, with `settings.exclude` layer ids left out and visible reference cels drawn as the extension draws them, and whether it is unprocessed and why. For an unprocessed frame whose visible reference cels hold more pixels than their place on the canvas, a fourth value: what the view shows instead of enlarging the picture, the frame as Aseprite's editor draws it at a zoom that keeps those pixels. |
 | `dialog:crtmonitor { id, sprite, frame, width, height, ...settings, exclude, live, refresh, onpaint, center, oncenter }` | The live view. Called again with the same `id`, it reconfigures in place, keeping its zoom and position; `resetZoom = true` returns to the render's size. `center` turns the Preview-style Center on or off, and `oncenter` receives `{ center = false }` when a drag turns it off. `live = false` holds the picture until `refresh = true`. |
 | `dialog:column { id, visible }` ... `dialog:endcolumn()` | Widgets stacked in a column beside the previous widget, for the docked CRT options. |
 

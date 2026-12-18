@@ -138,9 +138,9 @@ local liveCapture = {}
 local recording = {
   version = native.version,
   source = function(...)
-    local image, raw, reason = native.source(...)
-    liveCapture = { source = Image(image), raw = raw, reason = reason }
-    return image, raw, reason
+    local image, raw, reason, detail = native.source(...)
+    liveCapture = { source = Image(image), raw = raw, reason = reason, detail = detail and Image(detail) }
+    return image, raw, reason, detail
   end,
   render = function(image, options, palette)
     local rendered = native.render(image, options, palette)
@@ -347,6 +347,19 @@ runCaseBody = function(name, sprite, profile, expect)
     end
     check(name .. (expect.referenceShows and " shows its reference" or " hides its reference"),
         (not pixelsEqual(live.source, artwork)) == expect.referenceShows, table.concat(layers, ", "))
+  end
+  if expect.detail ~= nil then
+    local detail = live.detail
+    if expect.detail then
+      check(name .. " shows its references' own pixels", detail ~= nil and detail.width == expect.detail.width
+          and detail.height == expect.detail.height, detail and string.format("%dx%d", detail.width, detail.height))
+      if detail and expect.detail.check then
+        local same, why = expect.detail.check(detail)
+        check(name .. " draws them as the editor does", same, why)
+      end
+    else
+      check(name .. " enlarges its composite", detail == nil)
+    end
   end
   local liveInfo = infoLines()
   local liveClashes = clashLayerImage(sprite)
@@ -845,7 +858,7 @@ do
   runCase("reference-covered", sprite, viceProfile, { referenceShows = false })
   reference.stackIndex = #sprite.layers
   runCase("reference-detailed-unprocessed", sprite, viceProfile, { raw = true, detailedReference = true,
-    referenceShows = true })
+    referenceShows = true, detail = { width = 960, height = 600 } })
   runCase("reference-mame", sprite, { emulation = "MAME", presentationScale = 2, trueAspect = true,
     twoToOnePixels = false, autoRefresh = true, clashCheck = false, cellOutline = false, bitmapMode = "Multicolor" },
     { referenceShows = true })
@@ -868,9 +881,63 @@ do
   reference.parent = group
   reference.opacity = 160
   reference.blendMode = BlendMode.MULTIPLY
-  runCase("reference-enlarged-in-group", sprite, viceProfile, { raw = true, referenceShows = true })
+  runCase("reference-enlarged-in-group", sprite, viceProfile, { raw = true, referenceShows = true, detail = false })
   sprite:close()
 end
+-- Without CRT processing, the live view shows a reference with more pixels than its place as Aseprite's editor draws
+-- it, at a zoom that keeps its pixels: here exactly four times the canvas, so the view holds the reference's own
+-- pixels, and the artwork in its transparent half as four-by-four blocks.
+local function detailCheck(reference, artwork, ratio)
+  return function(detail)
+    for y = 0, detail.height - 1 do
+      for x = 0, detail.width - 1 do
+        local expected = reference:getPixel(x, y)
+        if app.pixelColor.rgbaA(expected) == 0 then expected = artwork:getPixel(x // (4 * ratio), y // 4) end
+        if detail:getPixel(x, y) ~= expected then
+          return false, string.format("pixel %d,%d: %08x vs %08x", x, y, detail:getPixel(x, y), expected)
+        end
+      end
+    end
+    return true
+  end
+end
+local function halfGradient(x, y)
+  return x < 640 and app.pixelColor.rgba(0, 0, 0, 0) or gradient(x, y)
+end
+do
+  local sprite = picture()
+  local artwork = Image(sprite.width, sprite.height, ColorMode.RGB)
+  artwork:drawSprite(sprite, 1)
+  local reference = addReference(sprite, 1280, 800, halfGradient, { x = 0, y = 0, width = 320, height = 200 })
+  runCase("reference-detail-four-times", sprite, viceProfile, { raw = true, detailedReference = true,
+    referenceShows = true, detail = { width = 1280, height = 800,
+      check = detailCheck(reference:cel(1).image, artwork, 1) } })
+  sprite:deleteLayer(reference)
+  -- A reference with far more pixels stops at four megapixels.
+  reference = addReference(sprite, 3200, 2000, function(x, y) return gradient(x // 10, y // 10) end,
+    { x = 0, y = 0, width = 320, height = 200 })
+  runCase("reference-detail-capped", sprite, viceProfile, { raw = true, detailedReference = true,
+    referenceShows = true, detail = { width = 2560, height = 1600 } })
+  sprite:close()
+
+  -- 2:1 pixels count twice in width.
+  local source = picture()
+  sprite = Sprite(160, 200, ColorMode.RGB)
+  local image = Image(160, 200, ColorMode.RGB)
+  for y = 0, 199 do
+    for x = 0, 159 do image:drawPixel(x, y, source.cels[1].image:getPixel(x * 2, y)) end
+  end
+  sprite:newCel(sprite.layers[1], 1, image, Point(0, 0))
+  source:close()
+  app.sprite = sprite
+  app.transaction("Double-wide pixels", function() sprite.pixelRatio = Size(2, 1) end)
+  reference = addReference(sprite, 1280, 800, halfGradient, { x = 0, y = 0, width = 160, height = 200 })
+  runCase("reference-detail-two-to-one", sprite, viceProfile, { raw = true, detailedReference = true,
+    referenceShows = true, doubled = true, sourceWidth = 320, detail = { width = 1280, height = 800,
+      check = detailCheck(reference:cel(1).image, image, 2) } })
+  sprite:close()
+end
+
 -- A managed indexed document keeps its indices while its references change nothing, then takes the RGB composite.
 do
   local sprite = picture()

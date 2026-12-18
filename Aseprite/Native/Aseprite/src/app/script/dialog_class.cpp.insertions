@@ -16,7 +16,7 @@ after 143 8
   ui::Grid* columnParentGrid = nullptr;
 #endif
 
-after 1308 313
+after 1308 319
 #ifdef WITH_CRT_PREVIEW
 // CRT Monitor: the plugin's settings table, with VICE's values on VICE's resource scales.
 crt::MonitorSettings crt_monitor_settings(lua_State* L, int index)
@@ -166,7 +166,10 @@ std::set<doc::ObjectId> crt_monitor_excluded(lua_State* L, int index)
 
 // CRTMonitor.source(sprite, frame, settings): the picture the live monitor renders for a frame, as the plugin's own
 // path hands it to the helper, leaving out settings.exclude's layers; then whether it shows without CRT processing,
-// and why. A picture without CRT processing is the composite, doubled for 2:1 pixels.
+// and why. A picture without CRT processing is the composite, doubled for 2:1 pixels. Last, for a picture without
+// CRT processing whose visible reference cels hold more pixels than their place on the canvas, what the live monitor
+// shows in place of the enlarged composite: the frame as Aseprite's editor draws it at a zoom that keeps those
+// pixels.
 int CRTMonitor_source(lua_State* L)
 {
   const auto sprite = get_docobj<doc::Sprite>(L, 1);
@@ -174,13 +177,16 @@ int CRTMonitor_source(lua_State* L)
   luaL_checktype(L, 3, LUA_TTABLE);
   const crt::MonitorSettings settings = crt_monitor_settings(L, 3);
   const std::set<doc::ObjectId> excluded = crt_monitor_excluded(L, 3);
-  const crt::MonitorComposite composite =
-    crt::composeMonitorFrame(sprite, frame, excluded, settings.managedPalette && !settings.mame);
+  const crt::MonitorComposite composite = crt::composeMonitorFrame(sprite, frame, excluded, settings);
   const crt::MonitorSource source =
     crt::prepareMonitorSource(composite.rgb, composite.indices, composite.transparentIndex, settings);
   push_crt_rgba(L, source.image, false);
   lua_pushboolean(L, source.raw);
   lua_pushstring(L, source.reason.c_str());
+  if (source.raw && composite.detail) {
+    push_crt_rgba(L, *composite.detail, false);
+    return 4;
+  }
   return 3;
 }
 

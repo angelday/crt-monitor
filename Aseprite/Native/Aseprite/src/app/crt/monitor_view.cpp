@@ -23,6 +23,7 @@
 #include "doc/image.h"
 #include "doc/image_ref.h"
 #include "doc/layer.h"
+#include "doc/pixel_ratio.h"
 #include "doc/primitives.h"
 #include "doc/sprite.h"
 #include "gfx/region.h"
@@ -30,6 +31,7 @@
 #include "os/sampling.h"
 #include "os/surface_format.h"
 #include "os/system.h"
+#include "render/projection.h"
 #include "render/render.h"
 #include "ui/before_display_flip.h"
 #include "ui/display.h"
@@ -56,24 +58,25 @@ namespace app::crt {
 
 namespace {
 
-// Whether the frame has a reference cel the plugin draws: on a visible reference layer that is not left out, in
-// visible groups.
-bool hasVisibleReference(const doc::LayerGroup* group,
-                         const std::set<doc::ObjectId>& excluded,
-                         doc::frame_t frame)
+// Calls visit for each reference cel the plugin draws: on a visible reference layer that is not left out, in visible
+// groups.
+template<typename Visit>
+void visitVisibleReferences(const doc::LayerGroup* group,
+                            const std::set<doc::ObjectId>& excluded,
+                            doc::frame_t frame,
+                            Visit&& visit)
 {
   for (const doc::Layer* layer : group->layers()) {
     if (!layer->isVisible() || excluded.count(layer->id()))
       continue;
     if (layer->isGroup()) {
-      if (hasVisibleReference(static_cast<const doc::LayerGroup*>(layer), excluded, frame))
-        return true;
+      visitVisibleReferences(static_cast<const doc::LayerGroup*>(layer), excluded, frame, visit);
     }
-    else if (layer->isReference() && layer->cel(frame)) {
-      return true;
+    else if (layer->isReference()) {
+      if (const doc::Cel* cel = layer->cel(frame))
+        visit(cel);
     }
   }
-  return false;
 }
 
 RGBAImage rgbaOf(const doc::Image* image)
@@ -93,28 +96,37 @@ RGBAImage rgbaOf(const doc::Image* image)
   return result;
 }
 
-} // namespace
-
-MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
-                                     doc::frame_t frame,
-                                     const std::set<doc::ObjectId>& excluded,
-                                     bool indexed,
-                                     Editor* editor)
+// An image's pixels drawn over the monitor's black.
+RGBAImage overBlack(const doc::Image* image)
 {
-  // As the plugin's preview composite: its annotation layers left out, and each visible reference cel drawn as an
-  // ordinary cel at its place on the canvas, from its own pixels resized there nearest-neighbor.
-  const int w = sprite->width(), h = sprite->height();
-  const bool references = hasVisibleReference(sprite->root(), excluded, frame);
-  // Holds the resized reference images while the render draws them.
-  std::vector<doc::ImageRef> placedReferences;
+  RGBAImage result = rgbaOf(image);
+  for (size_t i = 0; i < result.rgba.size(); i += 4) {
+    const unsigned a = result.rgba[i + 3];
+    for (size_t c = 0; c < 3; ++c)
+      result.rgba[i + c] = uint8_t((result.rgba[i + c] * a + 127) / 255);
+    result.rgba[i + 3] = 255;
+  }
+  return result;
+}
+
+// A render that composites the document as the monitor reads it: Aseprite's new blending and group composition, the
+// left-out layers hidden and, with an editor, what that editor shows before the document does.
+struct MonitorRender {
   render::Render render;
-  render.setNewBlend(true);
-  render.setComposeGroups(Preferences::instance().experimental.composeGroups());
-  if (!excluded.empty())
-    render.setLayerFilter([&excluded](const doc::Layer* layer) { return excluded.count(layer->id()) == 0; });
   // Holds the layer being drawn on while it renders.
   doc::ImageRef strokeLayer;
-  if (editor) {
+
+  MonitorRender(const doc::Sprite* sprite,
+                doc::frame_t frame,
+                const std::set<doc::ObjectId>& excluded,
+                Editor* editor)
+  {
+    render.setNewBlend(true);
+    render.setComposeGroups(Preferences::instance().experimental.composeGroups());
+    if (!excluded.empty())
+      render.setLayerFilter([&excluded](const doc::Layer* layer) { return excluded.count(layer->id()) == 0; });
+    if (!editor)
+      return;
     // As the editor composites them: its tool loop's image in place of the layer being drawn on, and the extra cel
     // over the editor's layer. The tool loop's image holds the layer's pixels only where the stroke has been, since
     // the editor repaints only those areas, so the view takes the rest from the cel.
@@ -130,6 +142,52 @@ MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
                            editor->frame());
     }
   }
+};
+
+// The largest picture the view renders for an unprocessed frame's reference detail.
+constexpr double kDetailPixels = 4 * 1024 * 1024;
+
+// The zoom, in whole steps of the picture's pixels (2:1 pixels counted twice in width), at which drawing the frame
+// keeps every pixel of its visible reference cels that hold more pixels than their place on the canvas, within
+// kDetailPixels; 0 when that is no more than the monitor's scale.
+int detailZoom(const doc::Sprite* sprite,
+               doc::frame_t frame,
+               const std::set<doc::ObjectId>& excluded,
+               const MonitorSettings& settings)
+{
+  const int ratio = settings.doubleWidth ? 2 : 1;
+  double density = 0;
+  visitVisibleReferences(sprite->root(), excluded, frame, [&](const doc::Cel* cel) {
+    const doc::Image* image = cel->image();
+    const gfx::Rect place = cel->bounds();
+    if (image->width() <= place.w && image->height() <= place.h)
+      return;
+    const gfx::RectF bounds = cel->boundsF();
+    density = std::max({ density, image->width() / (double(bounds.w) * ratio), image->height() / double(bounds.h) });
+  });
+  const double pixels = double(sprite->width()) * ratio * sprite->height();
+  const int zoom = std::min(int(std::ceil(density - 1e-9)), int(std::sqrt(kDetailPixels / pixels)));
+  return zoom > settings.scale ? zoom : 0;
+}
+
+} // namespace
+
+MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
+                                     doc::frame_t frame,
+                                     const std::set<doc::ObjectId>& excluded,
+                                     const MonitorSettings& settings,
+                                     Editor* editor)
+{
+  // As the plugin's preview composite: its annotation layers left out, and each visible reference cel drawn as an
+  // ordinary cel at its place on the canvas, from its own pixels resized there nearest-neighbor.
+  const int w = sprite->width(), h = sprite->height();
+  const bool indexed = settings.managedPalette && !settings.mame;
+  bool references = false;
+  visitVisibleReferences(sprite->root(), excluded, frame, [&references](const doc::Cel*) { references = true; });
+  // Holds the resized reference images while the render draws them.
+  std::vector<doc::ImageRef> placedReferences;
+  MonitorRender monitor(sprite, frame, excluded, editor);
+  render::Render& render = monitor.render;
 
   if (references) {
     render.setCelSource([&placedReferences](const doc::Layer* layer,
@@ -178,6 +236,23 @@ MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
     for (int y = 0; y < h; ++y) {
       auto row = image->getPixelAddress(0, y);
       std::copy_n(row, w, result.indices.begin() + size_t(y) * w);
+    }
+  }
+
+  // An unprocessed frame shows its reference cels as Aseprite's editor draws them, at a zoom that keeps their pixels,
+  // rather than enlarged from the document's resolution.
+  if (references) {
+    const int zoom = detailZoom(sprite, frame, excluded, settings);
+    if (zoom > 0 && prepareMonitorSource(result.rgb, result.indices, result.transparentIndex, settings).raw) {
+      const int ratio = settings.doubleWidth ? 2 : 1;
+      MonitorRender detail(sprite, frame, excluded, editor);
+      detail.render.setRefLayersVisiblity(true);
+      detail.render.setProjection(render::Projection(doc::PixelRatio(ratio, 1), render::Zoom(zoom, 1)));
+      const int dw = w * ratio * zoom, dh = h * zoom;
+      doc::ImageRef image(doc::Image::create(doc::ImageSpec(doc::ColorMode::RGB, dw, dh)));
+      doc::clear_image(image.get(), 0);
+      detail.render.renderSprite(image.get(), sprite, frame, gfx::Clip(0, 0, 0, 0, dw, dh));
+      result.detail = overBlack(image.get());
     }
   }
   return result;
@@ -581,8 +656,7 @@ void MonitorView::update()
             editor = active;
         }
       }
-      composite =
-        composeMonitorFrame(sprite, frame, m_excluded, m_settings.managedPalette && !m_settings.mame, editor);
+      composite = composeMonitorFrame(sprite, frame, m_excluded, m_settings, editor);
     }
     catch (const LockedDocException&) {
       m_retry.start();
@@ -593,7 +667,8 @@ void MonitorView::update()
   m_dirty = false;
 
   const bool sameComposite = !composite || (m_composite && composite->rgb == m_composite->rgb &&
-                                            composite->indices == m_composite->indices);
+                                            composite->indices == m_composite->indices &&
+                                            composite->detail == m_composite->detail);
   if (sameComposite && m_output && m_settings == m_renderedSettings && backing == m_renderedBacking)
     return;
   if (composite)
@@ -605,6 +680,13 @@ void MonitorView::update()
     prepareMonitorSource(m_composite->rgb, m_composite->indices, m_composite->transparentIndex, m_settings);
   const uint64_t serial = ++m_serial;
   if (source.raw) {
+    if (m_composite->detail) {
+      // The same place as the enlarged picture, with the reference cels' own pixels.
+      int width, height;
+      rawPreviewSize(source.image.width, source.image.height, m_settings, width, height);
+      showFrame(surfaceFrom(*m_composite->detail), gfx::Size(width, height), 1, serial);
+      return;
+    }
     RGBAImage raw = rawPreview(source, m_settings);
     showFrame(surfaceFrom(raw), gfx::Size(raw.width, raw.height), 1, serial);
     return;

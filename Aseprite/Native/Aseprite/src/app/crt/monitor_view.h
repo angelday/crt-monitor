@@ -48,13 +48,16 @@ struct MonitorComposite {
   RGBAImage rgb;
   std::vector<uint8_t> indices; // Only for a managed palette, when no reference cel changes the frame.
   int transparentIndex = 16;
+  // Only for a frame without CRT processing whose visible reference cels hold more pixels than their place on the
+  // canvas: the frame drawn as Aseprite's editor draws it at a zoom that keeps those pixels, over black.
+  std::optional<RGBAImage> detail;
 };
 // With an editor, the composite also holds what that editor shows before the document does: the stroke being drawn
 // and the extra cel (the brush preview, pixels being moved, text being typed).
 MonitorComposite composeMonitorFrame(const doc::Sprite* sprite,
                                      doc::frame_t frame,
                                      const std::set<doc::ObjectId>& excluded,
-                                     bool indexed,
+                                     const MonitorSettings& settings,
                                      Editor* editor = nullptr);
 
 // The plugin's unprocessed preview: the picture resized nearest-neighbor, over black.
