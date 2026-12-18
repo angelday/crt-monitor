@@ -1,6 +1,6 @@
 # CRT Monitor For The Web
 
-`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both. The element supports still images, laced playback of C64 art, reconstructed pixels, picture controls, an optional inspector, and PNG export. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
+`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both. The element supports still images, laced playback of C64 art, reconstructed pixels, picture controls, and an optional inspector. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
 
 `crt-monitor.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
 
@@ -103,9 +103,9 @@ CRT-Geom Deluxe draws MAME 0.289's CRT-Geom Deluxe preset as CRTDisplayKit's nat
 
 ### WebGL And The CPU
 
-Display mode draws with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. The first time each renderer draws, the component draws small test pictures with WebGL and compares them with the CPU's output. VICE must match byte for byte. CRT-Geom Deluxe computes its source-sized passes on the CPU, once per picture and color setting, and draws its final pass on the GPU, which must stay within the tolerance the native Metal renderer meets: every channel within 1 with the preset's nine CRT sliders, curved or flat, with any colors; otherwise at most 0.1% of pixels more than 1 apart in some channel and a mean difference of at most 0.03 per channel. A renderer that fails its check draws on the CPU, as both do when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` and rendered export always come from the CPU, which renders them when first requested, so they never depend on a graphics driver. `state.display.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every `<crt-monitor>` and both renderers in the page, and `canvas` stays a 2D canvas. Pixels mode draws on the CPU. On the CPU, a still image renders once per change, and a laced pair once per phase.
+Display mode draws with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. The first time each renderer draws, the component draws small test pictures with WebGL and compares them with the CPU's output. VICE must match byte for byte. CRT-Geom Deluxe computes its source-sized passes on the CPU, once per picture and color setting, and draws its final pass on the GPU, which must stay within the tolerance the native Metal renderer meets: every channel within 1 with the preset's nine CRT sliders, curved or flat, with any colors; otherwise at most 0.1% of pixels more than 1 apart in some channel and a mean difference of at most 0.03 per channel. A renderer that fails its check draws on the CPU, as both do when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` always comes from the CPU, which renders it when first requested, so it never depends on a graphics driver. `state.display.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every `<crt-monitor>` and both renderers in the page, and `canvas` stays a 2D canvas. Pixels mode draws on the CPU. On the CPU, a still image renders once per change, and a laced pair once per phase.
 
-On a high-density display, Display mode draws at the device pixel ratio, rounded to a whole number: VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged, and CRT-Geom Deluxe draws its tube at the display's resolution. The canvas then holds that many pixels per CSS pixel, 1200x800 for a 320x200 image at `2x` on a ratio-2 display, while the element keeps the 600x400 CSS size. The component redraws when the ratio changes, for example when the window moves to another display or the page is zoomed, with a `render` event whose reason is `devicePixelRatio`. Readback and rendered export keep one pixel per CSS pixel, so they do not depend on the display. Pixels mode always draws one pixel per CSS pixel. VICE's window can be up to a CSS pixel wider than the image; at `2x` on a high-density display, the canvas's outermost device-pixel columns can fall outside the image, where VICE shows its gray window background, and the component leaves them transparent so `--crt-monitor-background` or the page shows there.
+On a high-density display, Display mode draws at the device pixel ratio, rounded to a whole number: VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged, and CRT-Geom Deluxe draws its tube at the display's resolution. The canvas then holds that many pixels per CSS pixel, 1200x800 for a 320x200 image at `2x` on a ratio-2 display, while the element keeps the 600x400 CSS size. The component redraws when the ratio changes, for example when the window moves to another display or the page is zoomed, with a `render` event whose reason is `devicePixelRatio`. Readback keeps one pixel per CSS pixel, so it does not depend on the display. Pixels mode always draws one pixel per CSS pixel. VICE's window can be up to a CSS pixel wider than the image; at `2x` on a high-density display, the canvas's outermost device-pixel columns can fall outside the image, where VICE shows its gray window background, and the component leaves them transparent so `--crt-monitor-background` or the page shows there.
 
 ## Laced Artwork And Pixel View
 
@@ -215,7 +215,7 @@ A machine's preset is BT.601's square-pixel rate, 7.375 MHz for PAL and 6 3/22 M
 
 Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square-pixel dimensions, whatever the pixel aspect: 640x400 at `2x` or 960x600 at `3x`. This changes geometry in both modes; it does not disable CRT effects in Display mode or change the palette. CSS can resize either view while preserving its intrinsic proportions.
 
-Aspect correction belongs to presentation, independently of how the image is drawn. Keeping the same scale and proportions when switching modes lets you compare laced playback with reconstructed intent without the artwork changing size. Pixels mode still bypasses spatial CRT effects and retains the palette settings. Indexed PNG export always retains the original raster and canonical palette.
+Aspect correction belongs to presentation, independently of how the image is drawn. Keeping the same scale and proportions when switching modes lets you compare laced playback with reconstructed intent without the artwork changing size. Pixels mode still bypasses spatial CRT effects and retains the palette settings.
 
 ```js
 const picture = document.querySelector("crt-monitor");
@@ -260,37 +260,19 @@ Assign a source before awaiting its `ready` promise. Without a source, the initi
 
 `state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `pictureKind` (`c64` for C64 art, `rgb` for a picture in its own colors, or `null`), `renderer` (the choice), `activeRenderer` (`vice`, `crt-geom-deluxe`, or `null` without an image), `pixelAspect`, `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, `accelerated` (whether the visible frame was drawn with WebGL), and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
 
-The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Indexed export uses the frozen factory palette independently of the picture controls. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
+The canonical identity palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
 
-## Methods And Export
+## Methods
 
 | Method | Result |
 |---|---|
 | `play()` | Enables laced playback in Display mode. |
 | `pause()` | Pauses on the current phase. |
 | `readback()` | Returns an owned `{width, height, rgba}` snapshot; `rgba` is a `Uint8ClampedArray`. |
-| `exportRenderedPNG(options?)` | Returns a `Promise<Blob>` containing the current rendered frame as PNG. |
-| `exportIndexedPNG(options?)` | Returns a `Promise<Blob>` containing canonical indexed PNG data, retaining transparency. A picture in its own colors has no indices and rejects with `controller/noIndexedImage`. |
 
-Read/export methods require a connected element with a loaded image. Await `ready` first. For a laced pair in Display mode, export captures the current phase; in Pixels mode it captures the reconstructed intent. Export produces a single image, not an animation.
+`readback()` requires a connected element with a loaded image. Await `ready` first. For a laced pair in Display mode, it captures the current phase; in Pixels mode, the reconstructed intent.
 
-Readback and rendered export include the selected scale, aspect correction, and palette adjustments in both modes, at one pixel per CSS pixel whatever the display's density. Display mode also includes spatial CRT effects. Rendered export requires opaque pixels; a transparent pixel view rejects with `pngExport/nonOpaqueRenderedPixel`. Indexed export keeps the original raster dimensions and canonical colors, omitting picture controls, scaling, and display effects.
-
-Both export methods accept `{signal, limits}`. `signal` is an `AbortSignal`; `limits` may set positive integer `maximumPixelCount` and `maximumDimension` values. Indexed export also accepts `transparentPixels`, a row-major `Uint8Array` or array with one 0/1 value per source pixel, where 1 marks a transparent pixel; omitting it preserves the image's mask.
-
-```js
-const picture = document.querySelector("crt-monitor");
-await picture.ready;
-const png = await picture.exportRenderedPNG();
-const url = URL.createObjectURL(png);
-const link = document.createElement("a");
-link.href = url;
-link.download = "c64-artwork.png";
-document.body.append(link);
-link.click();
-link.remove();
-setTimeout(() => URL.revokeObjectURL(url), 1000);
-```
+Readback includes the selected scale, aspect correction, and palette adjustments in both modes, at one pixel per CSS pixel whatever the display's density. Display mode also includes spatial CRT effects.
 
 Switching to Pixels mode pauses animation while retaining the play preference. Returning to Display resumes if `playing` is true. Removing the component aborts loading and releases playback resources. Reinsertion retains its parameters and source, reusing prepared data where possible; laced pairs restart at phase A. No manual disposal call is needed.
 
@@ -313,7 +295,7 @@ picture.addEventListener("error", event => {
 });
 ```
 
-Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG decoding, import, and export retain their own domains.
+Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG decoding and import retain their own domains.
 
 ## Styling And Accessibility
 

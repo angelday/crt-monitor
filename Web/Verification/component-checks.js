@@ -262,7 +262,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(srcOnly.output==="3x"&&srcOnly.state.display.output==="3x","removing output restores the 3x default");
     expectFrame(srcOnly,expected(nativePNG.accept()),"removed output restores default rendering");
     const pixelView=create({mode:"pixels"});pixelView.image=raw();await pixelView.ready;
-    const pixelSource=accepted(raw()),canonicalPixels=pixelSource.canonicalPreview();
+    const pixelSource=accepted(raw());
     check(pixelView.output==="3x"&&pixelView.state.display.output==="3x","Pixels markup uses the shared 3x default");
     // VICE's factory settings draw the canonical colors with the CRT filter off.
     check(equal(paletteRows(pixelView.displayPalette),api.CANONICAL_PALETTE.map(c=>[c.r,c.g,c.b])),"the default displayPalette is the canonical palette");
@@ -304,10 +304,6 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const adjustedPixels=pixelView.readback();
     pixelView.viceBlur=0;pixelView.viceScanlineShade=10;pixelView.viceOddLineOffset=30;pixelView.viceUOnlyDelayLine=true;
     expectFrame(pixelView,adjustedPixels,"Pixels ignores spatial CRT controls while keeping palette adjustments");
-    const pixelPNG=(await api.decodePNG(await pixelView.exportRenderedPNG())).image;
-    check(equal([pixelPNG.width,pixelPNG.height],[adjustedPixels.width,adjustedPixels.height])&&equal(Array.from(pixelPNG.rgba),Array.from(pixelView.readback().rgba)),"Pixels rendered PNG has the selected scale and exact pixels");
-    const indexedPixels=(await api.decodePNG(await pixelView.exportIndexedPNG())).image;
-    check(indexedPixels.width===7&&indexedPixels.height===5&&equal(Array.from(indexedPixels.rgba),Array.from(canonicalPixels.rgba)),"Pixels indexed PNG retains source dimensions and canonical colors");
     pixelView.remove();document.body.append(pixelView);await pixelView.ready;
     expectFrame(pixelView,pixelExpected(pixelSource,pixelView.settings,"2x"),"Pixels reconnect retains scale and palette adjustments");
     pixelView.mode="display";
@@ -350,10 +346,6 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     e.viceBrightness=62;e.output="3x";e.chipRevision="vicii-first";
     check(decodes===sourceDecodeStart+1,"attribute updates do not decode source again");
     expectFrame(e,expected(nativePNG.accept(),e.settings,e.output),"PNG component/renderer parity");
-    const exported=await api.decodePNG(await e.exportRenderedPNG());
-    check(equal(Array.from(exported.image.rgba),Array.from(e.readback().rgba)),"component rendered export pixels");
-    const indexed=await api.decodePNG(await e.exportIndexedPNG());
-    check(equal(Array.from(indexed.image.rgba),Array.from(nativePNG.accept().canonicalPreview().rgba)),"component indexed export pixels");
     const bounded=e.readback();e.image={width:17000,height:1,rgba:new Uint8Array(17000*4)};
     await reject(e.ready,"preparation","imageTooLarge","raw source bounds before snapshot allocation");
     check(equal(Array.from(e.readback().rgba),Array.from(bounded.rgba)),"oversized decoded source preserves prior output");
@@ -401,7 +393,9 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const phaseRaw=shift=>({width:8,height:4,rgba:Uint8Array.from(Array.from({length:32},(_,i)=>{
       const c=api.CANONICAL_PALETTE[Math.floor(((i%8)+shift)/2)+Math.floor(i/8)*3];return[c.r,c.g,c.b,255];
     }).flat())});
-    for (const shift of [0,1]) phaseSourceURLs.push(makeURL(await api.encodeIndexedPNG(accepted(phaseRaw(shift)))));
+    const pngOf=raw=>{const c=document.createElement("canvas");c.width=raw.width;c.height=raw.height;
+      c.getContext("2d").putImageData(new ImageData(Uint8ClampedArray.from(raw.rgba),raw.width,raw.height),0,0);return new Promise(done=>c.toBlob(done,"image/png"));};
+    for (const shift of [0,1]) phaseSourceURLs.push(makeURL(await pngOf(phaseRaw(shift))));
     const [pngA,pngB]=await Promise.all(phaseSourceURLs.map(async url=>api.preparePNG(await (await fetch(url)).blob())));
     const declarativePair=api.prepareRelatedPhases({phaseA:pngA,phaseB:pngB,evenColumnPhase:"phaseA"}).accept();
     const declarative=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],playing:"false",output:"2x"});
@@ -544,10 +538,6 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"VICE settings attributes in dialog units reach the 6569R1 renderer exactly",strikeforce.indexedImage);
     check(equal(vice.state.display.settings,vice.settings)&&!Object.hasOwn(vice.state.display.settings,"tint")&&vice.state.display.settings.viceTint===-2.3,
       "display state reports settings with the public names");
-    const viceExport = await vice.exportIndexedPNG();
-    const viceExportMetadata = api.readPNGMetadata(new Uint8Array(await viceExport.arrayBuffer()));
-    check(equal(viceExportMetadata.palette, api.CANONICAL_PALETTE),
-      "VICE indexed export uses the frozen factory palette despite custom picture settings");
     const viceFrame=vice.readback(),renders=[];vice.addEventListener("render",event=>renders.push(event.detail.reason));
     const errors=[];vice.addEventListener("error",event=>errors.push(event.detail.error));
     const thrown=assign=>{try{assign();}catch(error){return error;}return null;};
@@ -656,7 +646,6 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       const viceOptions={settings:api.viceSettings(api.controllerSettings(deluxe.settings)),chipRevision:"vicii-normal",output:"3x",aspectCorrection:true,pixelAspect:1.25};
       expectFrame(deluxe,api.renderVICE(picture,viceOptions),"VICE draws the picture in its own colors on request",api.renderVICE(picture,{...viceOptions,deviceScale}));
       check(deluxe.state.display.activeRenderer==="vice"&&deluxe.sourcePalette===null,"a picture in its own colors has no source palette");
-      await reject(Promise.resolve().then(()=>deluxe.exportIndexedPNG()),"controller","noIndexedImage","a picture in its own colors has no indexed export");
       deluxe.renderer="crt-geom-deluxe";deluxe.removeAttribute("crt-geom-deluxe-curvature");deluxe.src=strikeforceURL;await deluxe.ready;
       c64Picture=strikeforce.indexedImage;
       check(deluxe.state.display.pictureKind==="c64"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe","the renderer choice holds for C64 art");

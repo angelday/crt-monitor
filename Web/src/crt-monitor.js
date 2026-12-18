@@ -836,14 +836,6 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     return this.#requireController().readback();
   }
 
-  exportIndexedPNG(options) {
-    return this.#requireController().exportIndexedPNG(options);
-  }
-
-  exportRenderedPNG(options) {
-    return this.#requireController().exportRenderedPNG(options);
-  }
-
   #getDisplayProperty(property) {
     return Object.hasOwn(this.#configuration.settings, property)
       ? this.#configuration.settings[property]
