@@ -11,6 +11,8 @@ CRT Monitor shows pixel art on an emulated CRT wherever you meet it: while you d
 
 CRT Monitor for Chrome will come from the same browser extension files, in `Browser/Chrome/`.
 
+The [product website](docs/README.md) is a small static page in `docs/` describing the three tools and CRTDisplayKit.
+
 ## CRT Monitor For Aseprite
 
 Download the extension from [itch.io](https://angelday.itch.io/commodore-64-crt-monitor) and install it through **Edit → Preferences → Extensions → Add Extension**, then press **Ctrl+Shift+M** with a document open. The [guide](Aseprite/Extension/README.txt) that comes with it covers setup, every control, and the changelog.
@@ -80,6 +82,7 @@ Browser/                 the browser extension
   WebExtension/          the files every browser's build shares
   Safari/                CRT Monitor for Safari: the Xcode project, its app, and its scripts
 Licenses/
+docs/                    the static product website
 ```
 
 ## License

@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+body {
+  max-width: 640px;
+  margin: 64px auto;
+  padding: 0 24px;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin-top: 32px;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+footer {
+  margin-top: 48px;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+  body {
+    margin-block: 32px;
+  }
+}
