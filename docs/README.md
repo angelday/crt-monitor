@@ -1,6 +1,18 @@
 # CRT Monitor Website
 
-A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. It uses only HTML and CSS, with no build step.
+A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. The web section displays a sample with the actual `<crt-monitor>` component. Its fallback shows the original image when JavaScript is unavailable or the component cannot render it. The site needs no deployment build step.
+
+The example is the Flimbo's Quest loading screen (System 3, 1990), copied from `Aseprite/Extension/Distribution/samples/flimbos-quest-c64.png`. Keep its caption and the renderer credits with the page.
+
+`assets/crt-monitor.js` is generated from committed web component sources; never edit it by hand. Rebuild after committed component or engine updates:
+
+```sh
+npm ci --prefix Web
+Web/scripts/component.sh build esm docs/assets/crt-monitor.js --require-committed
+Web/scripts/component.sh check docs/assets/crt-monitor.js
+```
+
+The generated banner carries the renderer notices. `assets/GPL-2.0.txt` is copied from `Licenses/GPL-2.0.txt`, and the page links to the source repository.
 
 To preview, serve the repository root over HTTP and open `http://127.0.0.1:8765/docs/`:
 

@@ -26,6 +26,28 @@ a {
   text-underline-offset: 3px;
 }
 
+figure {
+  margin: 24px 0;
+}
+
+crt-monitor {
+  display: block;
+  width: 600px;
+  max-width: 100%;
+}
+
+crt-monitor img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+figcaption {
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+
 footer {
   margin-top: 48px;
   font-size: 0.875rem;
