@@ -4,7 +4,15 @@
 
 # Extension builds
 *.aseprite-extension
-CRTMonitor/Distribution/dist/
+Aseprite/Extension/Distribution/dist/
 
 # CRT Monitor Native's sources and build
-CRTMonitorNative/work/
+Aseprite/Native/work/
+
+# <crt-monitor>'s dependencies and builds
+Web/node_modules/
+Web/dist/
+Web/Verification/Runner/node_modules/
+
+# CRT Monitor for Safari's release builds
+.build/

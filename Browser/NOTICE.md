@@ -1,0 +1,7 @@
+# CRT Monitor for Safari Notices
+
+CRT Monitor for Safari is part of CRT Monitor, Copyright (C) 2026 Jozsef Schaffer, licensed under GNU GPL version 2 or, at your option, any later version (`GPL-2.0-or-later`). `GPL-2.0.txt` beside this file is the full license. The program is provided without warranty.
+
+The extension carries the `<crt-monitor>` web component as `crt-monitor.js`, built with the JavaScript engine of CRTDisplayKit, which is `GPL-2.0-or-later` too. Its VICE renderer reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is `GPL-2.0-or-later`. Its measured VIC-II colors are data from VICE's color model, which credits the measurements to Tobias and the earlier color research to Philip Timmermann and John Selck. Its CRT-Geom Deluxe renderer adapts the `GPL-2.0-or-later` shaders by cgwg, Themaister, and DOLLS from [MAME](https://www.mamedev.org/) 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask.
+
+The corresponding source is the `Browser/` folder of the CRT Monitor repository, https://github.com/angelday/crt-monitor, and the element's build inputs are its `Web/` folder. The engine's source is the CRTDisplayKit repository, https://github.com/angelday/CRTDisplayKit, at the commit the second line of `crt-monitor.js` names. The artwork the extension displays belongs to its artists and the sites that host it; CRT Monitor for Safari does not copy or redistribute it.

@@ -1,0 +1,23 @@
+{
+  "name": "crt-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "<crt-monitor>, a web component that shows pixel art on an emulated CRT, built on CRTDisplayKit",
+  "license": "GPL-2.0-or-later",
+  "exports": "./dist/crt-monitor.js",
+  "files": [
+    "dist/crt-monitor.js"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
