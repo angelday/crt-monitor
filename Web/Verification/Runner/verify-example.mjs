@@ -10,6 +10,7 @@ import {spawnSync} from "node:child_process";
 // test helpers.
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const web = resolve(root, "Web");
+const examples = resolve(root, "docs/examples");
 const displaykit = resolve(process.env.CRTDISPLAYKIT_DIR ?? resolve(root, "../CRTDisplayKit"));
 const output = resolve(process.argv[2] ?? "/tmp/crt-monitor-example");
 const stillImages = ["129117.png", "129117.png"];
@@ -42,11 +43,11 @@ function command(name, args, cwd) {
 const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], web))[0];
 assert.ok(archive.files.every(file => file.path === "dist/crt-monitor.js" || ["README.md", "package.json"].includes(file.path)));
 const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
-await mkdir(resolve(consumer, "Example/palettes"), {recursive: true});
+await mkdir(resolve(consumer, "examples/palettes"), {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
 for (const file of ["index.html", ...assets]) {
-  await copyFile(resolve(web, "Example", file), resolve(consumer, "Example", file));
+  await copyFile(resolve(examples, file), resolve(consumer, "examples", file));
 }
 command(process.execPath, ["--input-type=module", "-e", `
   import assert from 'node:assert/strict';
@@ -59,17 +60,17 @@ command(process.execPath, ["--input-type=module", "-e", `
   }
 `], consumer);
 
-function serve(library, examples) {
+function serve(bundle, examples) {
   return createServer(async (request, response) => {
     try {
       const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
       if (request.method !== "GET" || path.includes("..")) throw Error("invalid path");
       let file;
-      if (path === "/Web/dist/crt-monitor.js") file = resolve(library, "dist/crt-monitor.js");
+      if (path === "/crt-monitor/assets/crt-monitor.js") file = bundle;
       else if (path.startsWith("/Web/src/internal/") || path === "/Web/vendor/crtdisplaykit.js" || path === "/Web/test/api.js") file = resolve(root, path.slice(1));
       else if (path.startsWith("/CRTDisplayKit/JavaScript/src/internal/") || path === "/CRTDisplayKit/JavaScript/test/api.js") file = resolve(displaykit, path.slice("/CRTDisplayKit/".length));
-      else if (path === "/Web/Example/" || path === "/Web/Example/index.html") file = resolve(examples, "index.html");
-      else if (assets.some(name => path === "/Web/Example/" + name)) file = resolve(examples, path.slice("/Web/Example/".length));
+      else if (path === "/crt-monitor/examples/" || path === "/crt-monitor/examples/index.html") file = resolve(examples, "index.html");
+      else if (assets.some(name => path === "/crt-monitor/examples/" + name)) file = resolve(examples, path.slice("/crt-monitor/examples/".length));
       else throw Error("unavailable");
       const type = {".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml"}[extname(file)];
       response.writeHead(200, {"Content-Type": type, "Cache-Control": "no-store"});
@@ -78,8 +79,8 @@ function serve(library, examples) {
   });
 }
 const servers = [
-  serve(web, resolve(web, "Example")),
-  serve(resolve(consumer, "node_modules/crt-monitor"), resolve(consumer, "Example"))
+  serve(resolve(root, "docs/assets/crt-monitor.js"), examples),
+  serve(resolve(consumer, "node_modules/crt-monitor/dist/crt-monitor.js"), resolve(consumer, "examples"))
 ];
 const report = {status: "running", runs: []};
 try {
@@ -96,15 +97,15 @@ try {
           try {
             const page = await context.newPage(), errors = [], runtimeRequests = [];
             page.on("request", request => {
-              const path = new URL(request.url()).pathname;
-              if (path.startsWith("/Web/") && !path.startsWith("/Web/Example/")) runtimeRequests.push(path);
+              const url = new URL(request.url());
+              if (["http:", "https:"].includes(url.protocol) && !url.pathname.startsWith("/crt-monitor/examples/")) runtimeRequests.push(url.pathname);
             });
             page.on("pageerror", error => errors.push(String(error)));
             page.on("response", response => { if (response.status() >= 400) errors.push(response.status() + " " + response.url()); });
             await page.route("**/*", route => route.request().url().startsWith(origin + "/") || route.request().url().startsWith("blob:") ? route.continue() : route.abort());
-            await page.goto(origin + "/Web/Example/");
+            await page.goto(origin + "/crt-monitor/examples/");
             await page.waitForFunction(() => [...document.querySelectorAll("crt-monitor")].every(element => element.state.status === "ready"));
-            assert.deepEqual(runtimeRequests, ["/Web/dist/crt-monitor.js"], "The example must load only the self-contained bundle before test oracles");
+            assert.deepEqual(runtimeRequests, ["/crt-monitor/assets/crt-monitor.js"], "The example must load only the self-contained bundle before test oracles");
             const inputs = await page.evaluate(() => [...document.querySelectorAll("body > section:not(#palette-comparison)")].map(example => {
               const [input, output] = example.querySelectorAll(":scope > section");
               const layout = output.querySelector(".example-layout");

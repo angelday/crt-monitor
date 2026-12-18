@@ -1,6 +1,6 @@
 # CRT Monitor Website
 
-A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. The web section displays a sample with the actual `<crt-monitor>` component. Its fallback shows the original image when JavaScript is unavailable or the component cannot render it. The site needs no deployment build step.
+A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. The web section displays a sample with the actual `<crt-monitor>` component. Its fallback shows the original image when JavaScript is unavailable or the component cannot render it. The site needs no deployment build step. `examples/` holds the full web component examples and their artwork, published at `https://angelday.github.io/crt-monitor/examples/` and using the same generated component bundle.
 
 The example is the Flimbo's Quest loading screen (System 3, 1990), copied from `Aseprite/Extension/Distribution/samples/flimbos-quest-c64.png`. Keep its caption and the renderer credits with the page.
 
@@ -14,7 +14,7 @@ Web/scripts/component.sh check docs/assets/crt-monitor.js
 
 The generated banner carries the renderer notices. `assets/GPL-2.0.txt` is copied from `Licenses/GPL-2.0.txt`, and the page links to the source repository.
 
-To preview, serve the repository root over HTTP and open `http://127.0.0.1:8765/docs/`:
+To preview, serve the repository root over HTTP and open `http://127.0.0.1:8765/docs/` or `http://127.0.0.1:8765/docs/examples/`:
 
 ```sh
 python3 -m http.server 8765 --bind 127.0.0.1

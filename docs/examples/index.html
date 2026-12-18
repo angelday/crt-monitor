@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CRT Monitor for the web</title>
+  <title>CRT Monitor web component examples</title>
   <style>
     body {
       font: 16px system-ui;
@@ -118,6 +118,7 @@
 </head>
 
 <body>
+  <p><a href="../">CRT Monitor</a> · <a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component documentation</a></p>
   <h1>CRT Monitor for the web</h1>
 
   <p><code>&lt;crt-monitor&gt;</code> puts pixel art on an emulated CRT. It has two renderers, and picks one for each picture:</p>
@@ -137,7 +138,7 @@
 
   <h2>How to use</h2>
   <p>Place <code>crt-monitor.js</code> beside your page, import it, and add a <code>&lt;crt-monitor&gt;</code> element.
-    The examples below show how. The <a href="../README.md">guide</a> lists every attribute,
+    The examples below show how. The <a href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute,
     property, and event.</p>
 
   <section>
@@ -162,7 +163,7 @@
         </div>
       </div>
       <script type="module">
-        import "../dist/crt-monitor.js";
+        import "../assets/crt-monitor.js";
       </script>
     </section>
   </section>
@@ -270,7 +271,7 @@
         </div>
       </div>
       <script type="module" id="controls-script">
-        import "../dist/crt-monitor.js";
+        import "../assets/crt-monitor.js";
 
         const form = document.querySelector("#display-controls");
         const image = document.querySelector("#adjustable");
@@ -359,7 +360,7 @@
       </table>
     </div>
     <script type="module">
-      import "../dist/crt-monitor.js";
+      import "../assets/crt-monitor.js";
     </script>
   </section>
 
@@ -488,7 +489,7 @@
         </div>
       </div>
       <script type="module" id="deluxe-script">
-        import "../dist/crt-monitor.js";
+        import "../assets/crt-monitor.js";
 
         const form = document.querySelector("#deluxe-controls");
         const image = document.querySelector("#deluxe");
@@ -518,7 +519,7 @@
         trimIndent(controls.innerHTML).split("\n").map(line => "  " + line).join("\n") +
         "\n</form>\n" + document.querySelector(element).outerHTML +
         '\n<script type="module">\n' +
-        trimIndent(document.querySelector(script).textContent).replace("../dist/crt-monitor.js", "./crt-monitor.js") + "\n<\/script>";
+        trimIndent(document.querySelector(script).textContent).replace("../assets/crt-monitor.js", "./crt-monitor.js") + "\n<\/script>";
     }
   </script>
   <footer>

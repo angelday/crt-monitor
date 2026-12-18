@@ -77,12 +77,12 @@ Web/                     <crt-monitor>
   scripts/               build.mjs, engine.sh (updates vendor/), component.sh (builds copies for other products)
   test/                  Node tests
   Verification/          browser checks in Chromium and WebKit
-  Example/               a demo page
 Browser/                 the browser extension
   WebExtension/          the files every browser's build shares
   Safari/                CRT Monitor for Safari: the Xcode project, its app, and its scripts
 Licenses/
 docs/                    the static product website
+  examples/              the web component examples and their artwork
 ```
 
 ## License
