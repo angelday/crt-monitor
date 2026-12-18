@@ -1,5 +1,5 @@
-// <crt-monitor> 1.0.0 (1b91f80, modified)
-// CRTDisplayKit 0.3.0 (211ae04, modified)
+// <crt-monitor> 1.0.0 (7eb8606)
+// CRTDisplayKit 0.3.0 (a8fd56a)
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 // WebGL 2 adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
 // Copyright (C) 2010-2012 cgwg, Themaister and DOLLS (vertex shader)
