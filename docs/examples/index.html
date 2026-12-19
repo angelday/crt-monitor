@@ -5,101 +5,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CRT Monitor web component examples</title>
+  <link rel="stylesheet" href="../style.css">
+  <script type="module" src="../assets/crt-monitor.js"></script>
   <style>
-    body {
-      font: 16px system-ui;
-      margin: 2rem;
-    }
-
-    :not(pre)>code {
-      line-height: 1.8;
-      padding: 0.1em 0.3em;
-      border-radius: 3px;
-      background: rgb(0 0 0 / 6%);
-      white-space: nowrap;
-    }
-
-    pre {
-      overflow: auto;
-      padding: 1rem;
-      border-radius: 0.5rem;
-      background: #f5f5f5;
-    }
-
-    pre mark {
-      color: #164e83;
-      background: #e8f1fa;
-      border-radius: 3px;
-      box-shadow: 0 0 0 2px #e8f1fa;
-    }
-
-    p,
-    li {
-      max-width: 50rem;
-    }
-
-    .example-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 900px) minmax(0, 1fr);
-      gap: 2rem;
-      align-items: start;
-    }
-
-    .example-layout>div {
-      min-width: 0;
-    }
-
-    .example-images crt-monitor {
-      display: block;
-      width: fit-content;
-    }
-
-    .example-images crt-monitor+crt-monitor {
-      margin-top: 1rem;
-    }
-
-    .example-code pre:first-child {
-      margin-top: 0;
-    }
-
-    @media (max-width: 1200px) {
-      .example-layout {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-      }
-    }
-
-    img,
-    crt-monitor {
+    img {
       max-width: 100%;
       height: auto;
-    }
-
-    img {
       image-rendering: pixelated;
       vertical-align: top;
     }
 
-    .controls label {
-      display: grid;
-      grid-template-columns: 1rem 7rem minmax(0, 12rem);
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0.75rem 0;
-    }
-
-    .controls input[type="range"] {
-      width: 100%;
-      min-width: 0;
-      margin: 0;
+    .example-images crt-monitor + crt-monitor {
+      margin-top: 1rem;
     }
 
     .table-scroll {
       overflow-x: auto;
     }
 
-    th,
-    td {
+    th, td {
       padding: 0.5rem;
       text-align: left;
       vertical-align: top;
@@ -110,14 +34,11 @@
       max-width: none;
     }
 
-    footer {
-      margin-top: 3rem;
-      color: #555;
-    }
   </style>
 </head>
 
 <body>
+  <main>
   <p><a href="../">CRT Monitor</a> · <a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component documentation</a></p>
   <h1>CRT Monitor for the web</h1>
 
@@ -137,14 +58,14 @@
     command-line tool.</p>
 
   <h2>How to use</h2>
-  <p>Place <code>crt-monitor.js</code> beside your page, import it, and add a <code>&lt;crt-monitor&gt;</code> element.
+  <p>Place <code>crt-monitor.js</code> beside your page, import it, and add a <code>&lt;crt-monitor&gt;</code> element with <code>inspector</code>. Click any rendered artwork below to open its picture controls.
     The examples below show how. The <a href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute,
     property, and event.</p>
 
   <section>
     <h2>1. C64 art</h2>
-    <p>A C64 picture renders through VICE. <code>2x</code> is VICE's window at double size, and <code>3x</code>, the
-      default, enlarges it with VICE's bicubic filter.</p>
+    <p>A C64 picture renders through VICE. <code>2x</code>, the default, is VICE's window at double size, and
+      <code>output="3x"</code> enlarges it with VICE's bicubic filter.</p>
     <section>
       <h3>Input RGB</h3>
       <img src="129117.png" width="320" height="200" alt="C64 artwork">
@@ -153,18 +74,15 @@
       <h3>Output</h3>
       <div class="example-layout">
         <div class="example-images">
-          <crt-monitor id="single-image" src="129117.png" output="2x"></crt-monitor>
+          <crt-monitor id="single-image" src="129117.png" inspector></crt-monitor>
         </div>
         <div class="example-code">
-          <pre><code>&lt;crt-monitor src="129117.png" output="2x"&gt;&lt;/crt-monitor&gt;
+          <pre><code>&lt;crt-monitor src="129117.png" inspector&gt;&lt;/crt-monitor&gt;
 &lt;script type="module"&gt;
   import "./crt-monitor.js";
 &lt;/script&gt;</code></pre>
         </div>
       </div>
-      <script type="module">
-        import "../assets/crt-monitor.js";
-      </script>
     </section>
   </section>
 
@@ -184,14 +102,13 @@
       <div class="example-layout">
         <div class="example-images">
           <crt-monitor id="laced" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
-            output="2x"></crt-monitor>
+            inspector></crt-monitor>
         </div>
         <div class="example-code">
           <pre><code>&lt;crt-monitor
   src-a="vice-screen-2026080314334376.png"
   src-b="vice-screen-2026080314331378.png"
-
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module"&gt;
   import "./crt-monitor.js";
@@ -209,16 +126,15 @@
       <div class="example-layout">
         <div class="example-images">
           <crt-monitor id="intent" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
-            mode="pixels" output="2x" aspect-correction="false"></crt-monitor>
+            mode="pixels" aspect-correction="false" inspector></crt-monitor>
         </div>
         <div class="example-code">
           <pre><code>&lt;crt-monitor
   src-a="vice-screen-2026080314334376.png"
   src-b="vice-screen-2026080314331378.png"
-
   <mark>mode="pixels"</mark>
   <mark>aspect-correction="false"</mark>
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module"&gt;
   import "./crt-monitor.js";
@@ -228,65 +144,8 @@
     </section>
   </section>
 
-  <section>
-    <h2>3. VICE picture controls</h2>
-    <p>VICE's settings are attributes and properties with a <code>vice-</code> prefix, in the units of VICE's settings
-      dialog, so you can copy values from VICE.</p>
-    <section>
-      <h3>Input RGB</h3>
-      <img src="129117.png" width="320" height="200" alt="C64 artwork">
-    </section>
-    <section id="controls-demo">
-      <h3>Output</h3>
-      <form id="display-controls" class="controls">
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#color"></use>
-          </svg>
-          <span>Color</span>
-          <input name="viceSaturation" type="range" min="0" max="200" value="125">
-        </label>
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#contrast"></use>
-          </svg>
-          <span>Contrast</span>
-          <input name="viceContrast" type="range" min="0" max="200" value="125">
-        </label>
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#brightness"></use>
-          </svg>
-          <span>Brightness</span>
-          <input name="viceBrightness" type="range" min="0" max="200" value="100">
-        </label>
-        <button type="reset">Reset</button>
-      </form>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-monitor id="adjustable" src="129117.png"></crt-monitor>
-        </div>
-        <div class="example-code">
-          <pre><code id="controls-code"></code></pre>
-        </div>
-      </div>
-      <script type="module" id="controls-script">
-        import "../assets/crt-monitor.js";
-
-        const form = document.querySelector("#display-controls");
-        const image = document.querySelector("#adjustable");
-        form.addEventListener("input", event => {
-          image[event.target.name] = event.target.valueAsNumber;
-        });
-        form.addEventListener("reset", () => {
-          image.settings = {};
-        });
-      </script>
-    </section>
-  </section>
-
   <section id="palette-comparison">
-    <h2>4. C64 palette normalization</h2>
+    <h2>3. C64 palette normalization</h2>
     <p>C64 screenshots come in many palettes, depending on the emulator that took them. <code>&lt;crt-monitor&gt;</code> recognizes known
       palettes exactly and maps other palettes automatically by color similarity. The output column shows the normalized
       images at 2x through VICE, with corrected pixel proportions. The swatches beneath the images show the input and
@@ -308,7 +167,7 @@
               <p><img src="palettes/myth-input.png" width="480" height="40" alt="Input palette"></p>
             </td>
             <td>
-              <crt-monitor src="myth.png" output="2x"></crt-monitor>
+              <crt-monitor src="myth.png" inspector></crt-monitor>
               <p><img src="palettes/myth-normalized.png" width="480" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
@@ -319,7 +178,7 @@
               <p><img src="palettes/mayhem-in-monsterland-input.png" width="520" height="40" alt="Input palette"></p>
             </td>
             <td>
-              <crt-monitor src="mayhem-in-monsterland.png" output="2x"></crt-monitor>
+              <crt-monitor src="mayhem-in-monsterland.png" inspector></crt-monitor>
               <p><img src="palettes/mayhem-in-monsterland-normalized.png" width="520" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
@@ -330,7 +189,7 @@
               <p><img src="palettes/iron-lord-input.png" width="640" height="40" alt="Input palette"></p>
             </td>
             <td>
-              <crt-monitor src="iron-lord.png" output="2x"></crt-monitor>
+              <crt-monitor src="iron-lord.png" inspector></crt-monitor>
               <p><img src="palettes/iron-lord-normalized.png" width="640" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
@@ -341,7 +200,7 @@
               <p><img src="palettes/hawkeye-input.png" width="600" height="40" alt="Input palette"></p>
             </td>
             <td>
-              <crt-monitor src="hawkeye.png" output="2x"></crt-monitor>
+              <crt-monitor src="hawkeye.png" inspector></crt-monitor>
               <p><img src="palettes/hawkeye-normalized.png" width="600" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
@@ -352,23 +211,20 @@
               <p><img src="palettes/deadlock-input.png" width="640" height="40" alt="Input palette"></p>
             </td>
             <td>
-              <crt-monitor src="deadlock.png" output="2x"></crt-monitor>
+              <crt-monitor src="deadlock.png" inspector></crt-monitor>
               <p><img src="palettes/deadlock-normalized.png" width="640" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <script type="module">
-      import "../assets/crt-monitor.js";
-    </script>
   </section>
 
   <section>
-    <h2>5. Arcade screenshots</h2>
+    <h2>4. Arcade screenshots</h2>
     <p>A picture with more than sixteen colors, or with colors a C64 cannot show, keeps its own colors and renders through
       CRT-Geom Deluxe. <code>pixel-aspect</code> names the machine, so the picture keeps the shape of its pixels: the Neo
-      Geo's are 45/44 as wide as they are tall. These use <code>2x</code> to fit the page.</p>
+      Geo's are 45/44 as wide as they are tall.</p>
     <section>
       <h3>Input RGB</h3>
       <img src="metal-slug-title.png" width="320" height="224" alt="Metal Slug title screen">
@@ -379,25 +235,25 @@
       <h3>Output</h3>
       <div class="example-layout">
         <div class="example-images">
-          <crt-monitor id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" output="2x"></crt-monitor>
-          <crt-monitor id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" output="2x"></crt-monitor>
-          <crt-monitor id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" output="2x"></crt-monitor>
+          <crt-monitor id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" inspector></crt-monitor>
+          <crt-monitor id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" inspector></crt-monitor>
+          <crt-monitor id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" inspector></crt-monitor>
         </div>
         <div class="example-code">
           <pre><code>&lt;crt-monitor
   src="metal-slug-title.png"
   <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;crt-monitor
   src="metal-slug-tank.png"
   <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;crt-monitor
   src="metal-slug-boat.png"
   <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module"&gt;
   import "./crt-monitor.js";
@@ -408,7 +264,7 @@
   </section>
 
   <section>
-    <h2>6. Console screenshots</h2>
+    <h2>5. Console screenshots</h2>
     <p>The SNES draws its 256 columns with a 5.37 MHz pixel clock, which makes its pixels 8/7 as wide as they are tall.
       The presets are <code>snes</code>, <code>mega-drive</code>, <code>neo-geo</code>, <code>amiga-pal</code>,
       <code>amiga-ntsc</code>, <code>vga</code>, <code>c64</code>, and <code>square</code>, the default; a number from
@@ -417,24 +273,31 @@
       <h3>Input RGB</h3>
       <img src="zelda-title.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past title screen">
       <img src="zelda-dungeon.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link in the castle dungeon">
+      <img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link fighting on a bridge">
     </section>
     <section>
       <h3>Output</h3>
       <div class="example-layout">
         <div class="example-images">
-          <crt-monitor id="zelda-title" src="zelda-title.png" pixel-aspect="snes" output="2x"></crt-monitor>
-          <crt-monitor id="zelda-dungeon" src="zelda-dungeon.png" pixel-aspect="snes" output="2x"></crt-monitor>
+          <crt-monitor id="zelda-title" src="zelda-title.png" pixel-aspect="snes" inspector></crt-monitor>
+          <crt-monitor id="zelda-dungeon" src="zelda-dungeon.png" pixel-aspect="snes" inspector></crt-monitor>
+          <crt-monitor id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" inspector></crt-monitor>
         </div>
         <div class="example-code">
           <pre><code>&lt;crt-monitor
   src="zelda-title.png"
   <mark>pixel-aspect="snes"</mark>
-  output="2x"&gt;
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;crt-monitor
   src="zelda-dungeon.png"
   <mark>pixel-aspect="snes"</mark>
-  output="2x"&gt;
+  inspector&gt;
+&lt;/crt-monitor&gt;
+&lt;crt-monitor
+  src="zelda-bridge.png"
+  <mark>pixel-aspect="snes"</mark>
+  inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module"&gt;
   import "./crt-monitor.js";
@@ -444,84 +307,6 @@
     </section>
   </section>
 
-  <section>
-    <h2>7. CRT-Geom Deluxe controls</h2>
-    <p>CRT-Geom Deluxe's settings are attributes and properties with a <code>crt-geom-deluxe-</code> prefix, in MAME's
-      units. Color is MAME's Color Saturation, and Contrast and Brightness are its Screen Contrast and Screen Brightness;
-      1 leaves the picture's colors as they are. The tube's curvature and nine of the preset's sliders are settings
-      too.</p>
-    <section>
-      <h3>Input RGB</h3>
-      <img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link fighting on a bridge">
-    </section>
-    <section id="deluxe-demo">
-      <h3>Output</h3>
-      <form id="deluxe-controls" class="controls">
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#color"></use>
-          </svg>
-          <span>Color</span>
-          <input name="crtGeomDeluxeSaturation" type="range" min="0" max="4" step="0.01" value="1">
-        </label>
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#contrast"></use>
-          </svg>
-          <span>Contrast</span>
-          <input name="crtGeomDeluxeContrast" type="range" min="0.1" max="2" step="0.05" value="1">
-        </label>
-        <label>
-          <svg width="16" height="16" aria-hidden="true">
-            <use href="monitor-controls.svg#brightness"></use>
-          </svg>
-          <span>Brightness</span>
-          <input name="crtGeomDeluxeBrightness" type="range" min="0.1" max="2" step="0.01" value="1">
-        </label>
-        <button type="reset">Reset</button>
-      </form>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-monitor id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" output="2x"></crt-monitor>
-        </div>
-        <div class="example-code">
-          <pre><code id="deluxe-code"></code></pre>
-        </div>
-      </div>
-      <script type="module" id="deluxe-script">
-        import "../assets/crt-monitor.js";
-
-        const form = document.querySelector("#deluxe-controls");
-        const image = document.querySelector("#deluxe");
-        form.addEventListener("input", event => {
-          image[event.target.name] = event.target.valueAsNumber;
-        });
-        form.addEventListener("reset", () => {
-          image.settings = {};
-        });
-      </script>
-    </section>
-  </section>
-
-  <script>
-    // Shows each interactive example's form, element, and script as code beside it.
-    const trimIndent = text => {
-      const indent = text.match(/\n([ \t]*)\S/)?.[1] ?? "";
-      return text.replaceAll("\n" + indent, "\n").trim();
-    };
-    for (const [code, form, element, script] of [
-      ["#controls-code", "#display-controls", "#adjustable", "#controls-script"],
-      ["#deluxe-code", "#deluxe-controls", "#deluxe", "#deluxe-script"]
-    ]) {
-      const controls = document.querySelector(form);
-      document.querySelector(code).textContent =
-        `<form id="${controls.id}">\n` +
-        trimIndent(controls.innerHTML).split("\n").map(line => "  " + line).join("\n") +
-        "\n</form>\n" + document.querySelector(element).outerHTML +
-        '\n<script type="module">\n' +
-        trimIndent(document.querySelector(script).textContent).replace("../assets/crt-monitor.js", "./crt-monitor.js") + "\n<\/script>";
-    }
-  </script>
   <footer>
     <p>CRT Monitor by <a href="https://jozsefschaffer.com">József Schaffer</a>, built on CRTDisplayKit. Its renderers reproduce the PAL CRT
       emulation of <a href="https://vice-emu.sourceforge.io/">VICE</a> 3.10 and adapt the CRT-Geom Deluxe shaders by cgwg,
@@ -529,6 +314,7 @@
     <p>Metal Slug: Super Vehicle-001 © 1996 Nazca Corporation. The Legend of Zelda: A Link to the Past © 1991, 1992
       Nintendo. Screenshots from <a href="https://www.mobygames.com/">MobyGames</a>.</p>
   </footer>
+  </main>
 </body>
 
 </html>

@@ -1,8 +1,8 @@
 # CRT Monitor Website
 
-A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. The web section displays a sample with the actual `<crt-monitor>` component. Its fallback shows the original image when JavaScript is unavailable or the component cannot render it. The site needs no deployment build step. `examples/` holds the full web component examples and their artwork, published at `https://angelday.github.io/crt-monitor/examples/` and using the same generated component bundle.
+A small static page describing the web component, the Aseprite extension and its native mode, the browser extension, and CRTDisplayKit. The web section displays a sample with the actual `<crt-monitor>` component. Its fallback shows the original image when JavaScript is unavailable or the component cannot render it. The site needs no deployment build step. `examples/` holds the full web component examples and their artwork, published at `https://angelday.github.io/crt-monitor/examples/` and using the same generated component bundle and site stylesheet. Its snippets sit below the images, and rendered examples use the component's built-in inspector instead of separate control forms.
 
-The example is the Flimbo's Quest loading screen (System 3, 1990), copied from `Aseprite/Extension/Distribution/samples/flimbos-quest-c64.png`. Keep its caption and the renderer credits with the page.
+The homepage uses the C64 scene artwork in `examples/129117.png`, also shown on the examples page. The snippet loads the component from the project's published website and assumes `129117.png` is beside the consuming page. Keep the caption and renderer credits with the page.
 
 `assets/crt-monitor.js` is generated from committed web component sources; never edit it by hand. Rebuild after committed component or engine updates:
 

@@ -20,7 +20,7 @@ Importing the module registers `<crt-monitor>` automatically. With the package i
 
 Relative image URLs resolve against the page's base URL. Images on another origin must allow access through CORS. The browser needs ES modules, custom elements, and Canvas 2D.
 
-[The example page](https://angelday.github.io/crt-monitor/examples/) shows still and laced C64 art, reconstructed intent, live controls, palette comparison, and arcade and console screenshots. Its source and artwork live in `../docs/examples/` and use the website's generated component bundle. To preview, serve the repository root and open `http://127.0.0.1:8765/docs/examples/`:
+[The example page](https://angelday.github.io/crt-monitor/examples/) shows still and laced C64 art, reconstructed intent, built-in artwork inspectors, palette comparison, and arcade and console screenshots. Its source and artwork live in `../docs/examples/` and use the website's generated component bundle. To preview, serve the repository root and open `http://127.0.0.1:8765/docs/examples/`:
 
 ```sh
 python3 -m http.server 8765 --bind 127.0.0.1

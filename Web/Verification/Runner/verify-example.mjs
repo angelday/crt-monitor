@@ -13,7 +13,7 @@ const web = resolve(root, "Web");
 const examples = resolve(root, "docs/examples");
 const displaykit = resolve(process.env.CRTDISPLAYKIT_DIR ?? resolve(root, "../CRTDisplayKit"));
 const output = resolve(process.argv[2] ?? "/tmp/crt-monitor-example");
-const stillImages = ["129117.png", "129117.png"];
+const stillImages = ["129117.png"];
 const phaseImages = ["vice-screen-2026080314334376.png", "vice-screen-2026080314331378.png"];
 const paletteImages = [
   {name: "myth.png", title: "Myth: History in the Making", width: 320, height: 200, palette: null},
@@ -33,7 +33,7 @@ const screenshots = [
 ];
 const images = [...stillImages, ...phaseImages, ...paletteImages.map(image => image.name), ...screenshots.map(image => image.name)];
 const swatches = paletteImages.flatMap(image => ["input", "normalized"].map(kind => `palettes/${image.name.slice(0, -4)}-${kind}.png`));
-const assets = [...images, ...swatches, "monitor-controls.svg"];
+const assets = [...images, ...swatches];
 await mkdir(output, {recursive: true});
 function command(name, args, cwd) {
   const result = spawnSync(name, args, {cwd, encoding: "utf8"});
@@ -67,12 +67,13 @@ function serve(bundle, examples) {
       if (request.method !== "GET" || path.includes("..")) throw Error("invalid path");
       let file;
       if (path === "/crt-monitor/assets/crt-monitor.js") file = bundle;
+      else if (path === "/crt-monitor/style.css") file = resolve(root, "docs/style.css");
       else if (path.startsWith("/Web/src/internal/") || path === "/Web/vendor/crtdisplaykit.js" || path === "/Web/test/api.js") file = resolve(root, path.slice(1));
       else if (path.startsWith("/CRTDisplayKit/JavaScript/src/internal/") || path === "/CRTDisplayKit/JavaScript/test/api.js") file = resolve(displaykit, path.slice("/CRTDisplayKit/".length));
       else if (path === "/crt-monitor/examples/" || path === "/crt-monitor/examples/index.html") file = resolve(examples, "index.html");
       else if (assets.some(name => path === "/crt-monitor/examples/" + name)) file = resolve(examples, path.slice("/crt-monitor/examples/".length));
       else throw Error("unavailable");
-      const type = {".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml"}[extname(file)];
+      const type = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml"}[extname(file)];
       response.writeHead(200, {"Content-Type": type, "Cache-Control": "no-store"});
       response.end(await readFile(file));
     } catch { response.writeHead(404); response.end("Not found"); }
@@ -105,20 +106,20 @@ try {
             await page.route("**/*", route => route.request().url().startsWith(origin + "/") || route.request().url().startsWith("blob:") ? route.continue() : route.abort());
             await page.goto(origin + "/crt-monitor/examples/");
             await page.waitForFunction(() => [...document.querySelectorAll("crt-monitor")].every(element => element.state.status === "ready"));
-            assert.deepEqual(runtimeRequests, ["/crt-monitor/assets/crt-monitor.js"], "The example must load only the self-contained bundle before test oracles");
-            const inputs = await page.evaluate(() => [...document.querySelectorAll("body > section:not(#palette-comparison)")].map(example => {
+            assert.deepEqual(runtimeRequests, ["/crt-monitor/style.css", "/crt-monitor/assets/crt-monitor.js"], "The example must load only the self-contained bundle before test oracles");
+            const inputs = await page.evaluate(() => [...document.querySelectorAll("main > section:not(#palette-comparison)")].map(example => {
               const [input, output] = example.querySelectorAll(":scope > section");
               const layout = output.querySelector(".example-layout");
               if (input?.querySelector("h3")?.textContent !== "Input RGB" || output?.querySelector("h3")?.textContent !== "Output") throw Error("Expected Input RGB then Output sections");
-              if (!layout.querySelector(":scope > .example-code pre code") || input.querySelector("pre") || !output.querySelector("crt-monitor")) throw Error("Code must use its own column beside the images");
+              if (!layout.querySelector(":scope > .example-code pre code") || input.querySelector("pre") || !output.querySelector("crt-monitor")) throw Error("Code must follow the output images");
               return [...input.querySelectorAll("img")].map(image => {
                 if (!image.complete || image.naturalWidth !== Number(image.getAttribute("width")) || image.naturalHeight !== Number(image.getAttribute("height"))) throw Error("Input PNG failed to load");
                 return image.getAttribute("src");
               });
             }));
             assert.deepEqual(inputs, [
-              ["129117.png"], phaseImages, ["129117.png"],
-              screenshots.slice(0, 3).map(image => image.name), screenshots.slice(3, 5).map(image => image.name), ["zelda-bridge.png"]
+              ["129117.png"], phaseImages,
+              screenshots.slice(0, 3).map(image => image.name), screenshots.slice(3).map(image => image.name)
             ]);
             // Compares an element CRT-Geom Deluxe draws a picture in its own colors with the CPU renderer: readback
             // exactly, and the canvas's device pixels exactly or, drawn with WebGL, within the tolerance.
@@ -159,7 +160,7 @@ try {
               "Neo Geo screenshots have 45/44 pixels and SNES screenshots 8/7 pixels, all at 2x");
             const paletteComparison = await page.evaluate(async images => {
               const api = await import("/Web/test/api.js");
-              const section = document.querySelectorAll("body > section")[3];
+              const section = document.querySelectorAll("main > section")[2];
               if (section.id !== "palette-comparison") throw Error("Palette comparison must follow the other C64 examples");
               const rows = [...section.querySelectorAll("tbody tr")];
               if (rows.length !== images.length) throw Error("Expected one row per palette image");
@@ -202,8 +203,8 @@ try {
               const api = await import("/Web/test/api.js");
               const element = document.querySelector("#single-image");
               await element.ready;
-              const canvases = [element.canvas, document.querySelector("#adjustable").canvas];
-              const outputs = ["2x", "3x"];
+              const canvases = [element.canvas];
+              const outputs = ["2x"];
               const frames = [];
               for (const [index, name] of names.entries()) {
                 const prepared = await api.preparePNG(await (await fetch(name)).blob());
@@ -232,101 +233,31 @@ try {
               }
               return frames;
             }, stillImages);
-            assert.equal(frames.length, 2);
-            const controls = [];
-            for (const [label, key, value, arrow] of [
-              ["Brightness", "viceBrightness", 101, "ArrowRight"],
-              ["Contrast", "viceContrast", 124, "ArrowLeft"],
-              ["Color", "viceSaturation", 126, "ArrowRight"]
-            ]) {
-              const slider = page.locator("#display-controls").getByLabel(label, {exact: true});
+            assert.equal(frames.length, 1);
+            const inspectors = [];
+            assert.equal(await page.locator("main form").count(), 0, "Standalone control forms are removed");
+            assert.ok(await page.locator("crt-monitor").evaluateAll(elements => elements.every(element => element.hasAttribute("inspector"))));
+            for (const [id, key, initial] of [["single-image", "viceBrightness", 100], ["deluxe", "crtGeomDeluxeBrightness", 1]]) {
+              const element = page.locator("#" + id);
+              const trigger = element.locator("button.artwork");
+              await trigger.click();
+              assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+              const before = await element.evaluate(element => Array.from(element.readback().rgba));
+              const slider = element.getByLabel("Brightness", {exact: true});
               await slider.focus();
-              await slider.press(arrow);
-              assert.equal(await slider.inputValue(), String(value));
-              controls.push(await page.evaluate(async ({key, value}) => {
-                const api = await import("/Web/test/api.js");
-                const element = document.querySelector("#adjustable");
-                if (element[key] !== value) throw Error(key + " slider did not update component");
-                const prepared = await api.preparePNG(await (await fetch("129117.png")).blob());
-                const reference = ({
-                  render(image, options) {
-                    this.frame = api.renderVICE(image, {
-                      settings: api.DEFAULT_VICE_SETTINGS,
-                      chipRevision: "vicii-normal",
-                      aspectCorrection: true,
-                      ...options
-                    });
-                  },
-                  readback() { return this.frame; },
-                  dispose() {}
-                });
-                try {
-                  const deviceScale = devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1;
-                  const settings = api.controllerSettings(element.settings);
-                  reference.render(prepared.accept().indexedImage, {settings, chipRevision: settings.chipRevision, output: "3x", deviceScale});
-                  const expected = reference.readback();
-                  const actual = element.canvas.getContext("2d").getImageData(0, 0, expected.width, expected.height).data;
-                  if (actual.some((value, i) => value !== expected.rgba[i])) throw Error(key + " adjusted output differs from direct rendering");
-                  const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", actual))].map(value => value.toString(16).padStart(2, "0")).join("");
-                  return {key, value, sha256};
-                } finally { reference.dispose(); }
-              }, {key, value}));
+              await slider.press("ArrowRight");
+              await element.evaluate(async element => { await element.ready; });
+              assert.ok(await element.evaluate((element, key) => element[key], key) > initial);
+              const after = await element.evaluate(element => Array.from(element.readback().rgba));
+              assert.notDeepEqual(after, before, "Inspector brightness must change rendered pixels");
+              await element.getByRole("button", {name: "Reset", exact: true}).click();
+              await element.evaluate(async element => { await element.ready; });
+              assert.equal(await element.evaluate((element, key) => element[key], key), initial);
+              assert.deepEqual(await element.evaluate(element => Array.from(element.readback().rgba)), before, "Inspector Reset restores the original rendering");
+              await element.getByRole("button", {name: "Close inspector"}).click();
+              assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+              inspectors.push({id, key, reset: true});
             }
-            assert.equal(new Set([frames[1].sha256, ...controls.map(frame => frame.sha256)]).size, 4, "Each slider must visibly change output");
-            await page.locator("#controls-demo").getByRole("button", {name: "Reset", exact: true}).click();
-            const reset = await page.evaluate(async () => {
-              const api = await import("/Web/test/api.js");
-              const image = document.querySelector("#adjustable"), canvas = image.canvas;
-              if (JSON.stringify(image.settings) !== JSON.stringify(api.DEFAULT_COMPONENT_SETTINGS)) throw Error("Reset did not restore picture defaults");
-              if (image.output !== "3x" || image.mode !== "display") throw Error("Reset changed example presentation");
-              const rgba = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-              return [...new Uint8Array(await crypto.subtle.digest("SHA-256", rgba))].map(value => value.toString(16).padStart(2, "0")).join("");
-            });
-            assert.equal(reset, frames[1].sha256, "Reset must restore the original default rendering");
-            assert.deepEqual(await page.locator("#display-controls input").evaluateAll(inputs => inputs.map(input => ({name: input.name, value: input.value}))), [
-              {name: "viceSaturation", value: "125"}, {name: "viceContrast", value: "125"}, {name: "viceBrightness", value: "100"}
-            ]);
-            assert.deepEqual(await page.locator("#display-controls use").evaluateAll(icons => icons.map(icon => icon.getAttribute("href"))), [
-              "monitor-controls.svg#color", "monitor-controls.svg#contrast", "monitor-controls.svg#brightness"
-            ]);
-            const aligned = () => page.locator("#display-controls input, #deluxe-controls input").evaluateAll(inputs => {
-              const boxes = inputs.map(input => input.getBoundingClientRect());
-              return boxes.every(box => box.x === boxes[0].x && box.width === boxes[0].width) && boxes.slice(0, 3).every((box, i) => i === 0 || boxes[i - 1].y < box.y) && boxes.slice(3).every((box, i) => i === 0 || boxes[i + 2].y < box.y);
-            });
-            assert.ok(await aligned(), "Slider tracks must align vertically");
-            if (index === 0 && density === 1) await page.locator("#controls-demo").screenshot({path: resolve(output, engine + "-controls.png")});
-            // CRT-Geom Deluxe's Color, Contrast, and Brightness: each one changes the frame, and Reset restores it.
-            const deluxeControls = [];
-            const deluxeFrame = () => page.evaluate(() => window.expectOwnColors(document.querySelector("#deluxe"), "zelda-bridge.png"));
-            for (const [name, key, value, arrow] of [
-              ["crtGeomDeluxeSaturation", "crtGeomDeluxeSaturation", 1.01, "ArrowRight"],
-              ["crtGeomDeluxeContrast", "crtGeomDeluxeContrast", 0.95, "ArrowLeft"],
-              ["crtGeomDeluxeBrightness", "crtGeomDeluxeBrightness", 1.01, "ArrowRight"]
-            ]) {
-              const slider = page.locator(`#deluxe-controls input[name="${name}"]`);
-              await slider.focus();
-              await slider.press(arrow);
-              assert.equal(Number(await slider.inputValue()), value);
-              assert.equal(await page.locator("#deluxe").evaluate((element, key) => element[key], key), value, name + " slider did not update the component");
-              deluxeControls.push({key, value, ...await deluxeFrame()});
-            }
-            assert.equal(new Set([ownColors[5].sha256, ...deluxeControls.map(frame => frame.sha256)]).size, 4, "Each CRT-Geom Deluxe slider must visibly change output");
-            await page.locator("#deluxe-demo").getByRole("button", {name: "Reset", exact: true}).click();
-            const deluxeReset = await page.evaluate(async () => {
-              const api = await import("/Web/test/api.js");
-              const element = document.querySelector("#deluxe");
-              if (JSON.stringify(element.settings) !== JSON.stringify(api.DEFAULT_COMPONENT_SETTINGS) || element.state.display.activeRenderer !== "crt-geom-deluxe") throw Error("Reset did not restore CRT-Geom Deluxe's defaults");
-              return window.expectOwnColors(element, "zelda-bridge.png");
-            });
-            assert.equal(deluxeReset.sha256, ownColors[5].sha256, "Reset must restore the original CRT-Geom Deluxe rendering");
-            assert.deepEqual(await page.locator("#deluxe-controls input").evaluateAll(inputs => inputs.map(input => ({name: input.name, value: input.value}))), [
-              {name: "crtGeomDeluxeSaturation", value: "1"}, {name: "crtGeomDeluxeContrast", value: "1"}, {name: "crtGeomDeluxeBrightness", value: "1"}
-            ]);
-            assert.deepEqual(await page.locator("#deluxe-controls use").evaluateAll(icons => icons.map(icon => icon.getAttribute("href"))), [
-              "monitor-controls.svg#color", "monitor-controls.svg#contrast", "monitor-controls.svg#brightness"
-            ]);
-            assert.match(await page.locator("#deluxe-code").textContent(), /^<form id="deluxe-controls">[\s\S]*<crt-monitor id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" output="2x"><\/crt-monitor>\n<script type="module">\nimport "\.\/crt-monitor\.js";/);
-            if (index === 0 && density === 1) await page.locator("#deluxe-demo").screenshot({path: resolve(output, engine + "-deluxe-controls.png")});
             const laced = await page.evaluate(async names => {
               const api = await import("/Web/test/api.js");
               const element = document.querySelector("#laced");
@@ -400,22 +331,21 @@ try {
             assert.deepEqual(intent, laced.intent, "Reconstructed component must show exact intent with the default VICE palette");
             assert.ok(await page.evaluate(() => {
               const canvas = document.querySelector("#intent").canvas, bounds = canvas.getBoundingClientRect();
-              return bounds.width === canvas.width && bounds.height === canvas.height && getComputedStyle(canvas).imageRendering === "pixelated";
+              return bounds.width <= 640 && Math.abs(bounds.width / bounds.height - canvas.width / canvas.height) < 0.01 && getComputedStyle(canvas).imageRendering === "pixelated";
             }), "Intent must display at 2x with crisp square pixels");
             assert.ok(await page.evaluate(() => document.querySelector("#laced").state.display.animating), "Laced playback must continue alongside intent");
-            assert.equal(await page.locator("section pre code").count(), 7);
-            assert.deepEqual(await page.locator("body > section > h2").allTextContents(), [
-              "1. C64 art", "2. Laced C64 art", "3. VICE picture controls", "4. C64 palette normalization", "5. Arcade screenshots",
-              "6. Console screenshots", "7. CRT-Geom Deluxe controls"
+            assert.equal(await page.locator("section pre code").count(), 5);
+            assert.deepEqual(await page.locator("main > section > h2").allTextContents(), [
+              "1. C64 art", "2. Laced C64 art", "3. C64 palette normalization", "4. Arcade screenshots",
+              "5. Console screenshots"
             ]);
             assert.ok(await page.locator("#laced").getAttribute("src-a"));
             assert.ok(await page.locator("#laced").getAttribute("src-b"));
-            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 7 && layouts.every(layout => {
+            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 5 && layouts.every(layout => {
               const images = layout.querySelector("crt-monitor").canvas.getBoundingClientRect();
               const code = layout.querySelector("pre").getBoundingClientRect();
-              return code.left > images.right && Math.abs(code.top - images.top) < 1;
-            })), "Each code example must align with the top of its output image on desktop");
-            assert.equal(await page.locator("#adjustable").evaluate(element => element.canvas.getBoundingClientRect().width), 900, "Desktop layout must retain the full 3x image width");
+              return code.top >= images.bottom && Math.abs(code.left - images.left) < 1;
+            })), "Each code example must follow its output images on desktop");
             if (index === 0 && density === 1) await page.screenshot({path: resolve(output, engine + "-desktop.png"), fullPage: true});
             await page.setViewportSize({width: 390, height: 844});
             assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.every(layout => {
@@ -423,7 +353,6 @@ try {
               const code = layout.querySelector(":scope > .example-code").getBoundingClientRect();
               return code.top >= images.bottom && Math.abs(code.left - images.left) < 1;
             })), "Code examples must stack below the images on mobile");
-            assert.ok(await aligned(), "Slider tracks must stay aligned on mobile");
             assert.ok(await page.locator("#palette-comparison").evaluate(section => {
               const scroller = section.querySelector(".table-scroll");
               const images = [...section.querySelectorAll("img")];
@@ -436,9 +365,9 @@ try {
             }), "2x intent must fit mobile screens without distorting pixels");
             if (index === 0 && density === 1) await page.screenshot({path: resolve(output, engine + "-mobile.png"), fullPage: true});
             assert.deepEqual(errors, []);
-            variants.push({paletteComparison, frames, controls, laced, ownColors, deluxeControls});
-            report.runs.push({engine, version: browser.version(), density, variant, paletteComparison, frames, controls, laced, ownColors, deluxeControls});
-            console.log(`${engine} DPR ${density} ${variant}: ${paletteImages.length} palette rows and ${screenshots.length} screenshots as the CPU draws them; sliders/reset and desktop/mobile layout passed`);
+            variants.push({paletteComparison, frames, inspectors, laced, ownColors});
+            report.runs.push({engine, version: browser.version(), density, variant, paletteComparison, frames, inspectors, laced, ownColors});
+            console.log(`${engine} DPR ${density} ${variant}: ${paletteImages.length} palette rows and ${screenshots.length} screenshots as the CPU draws them; inspectors/reset and desktop/mobile layout passed`);
           } finally { await context.close(); }
         }
         assert.deepEqual(variants[0], variants[1], "Installed example differs from checkout");
