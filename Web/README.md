@@ -9,7 +9,7 @@
 Place `crt-monitor.js` beside your page and serve both over HTTP:
 
 ```html
-<crt-monitor src="./artwork.png" output="2x"></crt-monitor>
+<crt-monitor src="./artwork.png"></crt-monitor>
 
 <script type="module">
   import "./crt-monitor.js";
@@ -56,7 +56,7 @@ Use `src` for a PNG URL, or assign a local `File`, `Blob`, `Uint8Array`, or `Arr
 
 ```html
 <input id="file" type="file" accept="image/png">
-<crt-monitor id="picture" output="2x"></crt-monitor>
+<crt-monitor id="picture"></crt-monitor>
 
 <script type="module">
   import "./crt-monitor.js";
@@ -93,7 +93,7 @@ VICE shows artwork as VICE 3.10 does: its PAL CRT filter at double size, present
 
 The VICE settings carry a `vice-` prefix. They use the units VICE's settings dialog shows, so values can be copied from VICE, and they default to VICE's own. `chip-revision` selects VICE's 8565 for `vicii-normal` and its 6569R1 for `vicii-first`.
 
-VICE renders its CRT only at double size. `2x` is VICE's window at double size and `3x` the same frame enlarged with VICE's bicubic filter: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line.
+VICE renders its CRT only at double size. `2x`, the default, is VICE's window at double size and `3x` the same frame enlarged with VICE's bicubic filter: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line.
 
 ### CRT-Geom Deluxe
 
@@ -112,8 +112,7 @@ Supply two related phase images instead of `src`:
 ```html
 <crt-monitor
   src-a="./phase-a.png"
-  src-b="./phase-b.png"
-  output="2x">
+  src-b="./phase-b.png">
 </crt-monitor>
 ```
 
@@ -127,12 +126,11 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 <crt-monitor
   src-a="./phase-a.png"
   src-b="./phase-b.png"
-  mode="pixels"
-  output="2x">
+  mode="pixels">
 </crt-monitor>
 ```
 
-`output` selects the scale in both modes and defaults to `3x`. Pixel view uses nearest-neighbor sampling without blending colors. In this example, a 384x272 reconstruction produces a 720x544 canvas with the default aspect correction. Set `aspect-correction="false"` for square pixels at 768x544.
+`output` selects the scale in both modes and defaults to `2x`. Pixel view uses nearest-neighbor sampling without blending colors. In this example, a 384x272 reconstruction produces a 720x544 canvas at the default `2x` and aspect correction. Set `aspect-correction="false"` for square pixels at 768x544.
 
 ## Attributes And Matching Properties
 
@@ -143,7 +141,7 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 | `even-column-phase` | `evenColumnPhase` | `auto`, `phaseA`, `phaseB` | `auto` |
 | `alt` | `alt` | Accessible image label; empty marks it decorative | Canvas label: "C64 artwork", or "Artwork" for a picture in its own colors |
 | `renderer` | `renderer` | `auto`, `vice`, `crt-geom-deluxe` | `auto` |
-| `output` | `output` | `2x`, `3x` | `3x` |
+| `output` | `output` | `2x`, `3x` | `2x` |
 | `mode` | `mode` | `display`, `pixels` | `display` |
 | `aspect-correction` | `aspectCorrection` | Boolean | `true` |
 | `pixel-aspect` | `pixelAspect` | A preset name or a number from 0.25 through 4; see [Aspect Ratio And Size](#aspect-ratio-and-size) | `square` |
@@ -318,7 +316,7 @@ The canvas has an image role and uses `alt` as its accessible label. An omitted 
 Add the `inspector` attribute to make the artwork a button once its first source is ready.
 
 ```html
-<crt-monitor src="artwork.png" alt="C64 artwork" output="2x" inspector></crt-monitor>
+<crt-monitor src="artwork.png" alt="C64 artwork" inspector></crt-monitor>
 ```
 
 The panel starts closed. Click the artwork or activate it with the keyboard to open or close it. Escape and the floating panel's close button also dismiss it. The panel floats beside the artwork at 48rem by 32rem or larger. The floating panel fades out when less than 50% of the artwork is visible and returns once at least 50% is visible. Drag it by its background or use arrow keys on the filename row. Double-click the filename or press Home there to restore its position. In a smaller window it opens below the artwork, after any content supplied with `slot="caption"`. Opening the inspector on another display closes the previous one in that document. Each display retains its own settings.

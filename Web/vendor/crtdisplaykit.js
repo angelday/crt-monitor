@@ -1,4 +1,4 @@
-// CRTDisplayKit 0.3.0 (251a238)
+// CRTDisplayKit 0.3.0 (6e4448d)
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 // WebGL 2 adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
 // Copyright (C) 2010-2012 cgwg, Themaister and DOLLS (vertex shader)
@@ -136,7 +136,7 @@ function validateMappings(sourceColors, mappings) {
 var MAX_CANVAS_PIXELS = 16777216;
 var MAX_CANVAS_DIMENSION = 16384;
 var OUTPUTS = Object.freeze(["2x", "3x"]);
-var DEFAULT_OUTPUT = "3x";
+var DEFAULT_OUTPUT = "2x";
 function validateOutput(output) {
   if (!OUTPUTS.includes(output)) {
     throw new RangeError(`unsupported output: ${output}`);

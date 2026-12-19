@@ -14,14 +14,14 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   // The renderer's settings for the component's public ones.
   const rendererSettings=settings=>api.controllerSettings(api.normalizeComponentSettings(settings));
   // The CPU renderer's Display frame for an accepted image: readback's pixels, and the canvas's device pixels.
-  const expected=(image,settings={},output="3x",aspectCorrection=true)=>{
+  const expected=(image,settings={},output="2x",aspectCorrection=true)=>{
     const values=rendererSettings(settings);
     const options={settings:values,chipRevision:values.chipRevision,output,aspectCorrection};
     const frame=api.renderVICE(image.indexedImage,options);
     return Object.assign(frame,{device:deviceScale===1?frame:api.renderVICE(image.indexedImage,{...options,deviceScale})});
   };
   // Pixels mode: the accepted image's indices through VICE's CRT-off palette at VICE's window size.
-  const pixelExpected=(image,settings={},output="3x",aspectCorrection=true)=>api.renderPixels(image.indexedImage,{
+  const pixelExpected=(image,settings={},output="2x",aspectCorrection=true)=>api.renderPixels(image.indexedImage,{
     palette:api.displayPalette(rendererSettings(settings)),
     ...api.viceOutputDimensions(output,image.indexedImage,aspectCorrection),
     transparentPixels:image.transparentPixelMask});
@@ -205,7 +205,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const early=e.ready;e.image=raw();await early;
     check(e.state.status==="ready"&&e.getAttribute("aria-busy")==="false","first readiness and busy state");
     check(events.some(x=>x.type==="loading")&&events.some(x=>x.type==="ready")&&events.some(x=>x.type==="render"&&x.reason==="source"),"source lifecycle events");
-    check(events.filter(x=>x.type==="ready"||x.type==="render").every(x=>x.state.output==="3x"),"ready and render events expose the short default output name");
+    check(events.filter(x=>x.type==="ready"||x.type==="render").every(x=>x.state.output==="2x"),"ready and render events expose the short default output name");
     check(e.canvas.getAttribute("aria-label")==="Spectrum through VICE"&&e.canvas.getAttribute("role")==="img","accessible canvas alt label");
     check(e.id==="display-one"&&e.className==="artwork"&&e.shadowRoot.querySelector('[part="status"]').hidden,"ordinary host attributes and status parts");
     expectFrame(e,expected(accepted(raw())),"default component/renderer parity");
@@ -248,25 +248,25 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     e.alt="Restored label";
     const nativePNG=await api.preparePNG(bytes("canonical-indexed"));
     const srcOnly=create({src:"/fixtures/canonical-indexed.png"});await srcOnly.ready;
-    check(equal(srcOnly.settings,api.DEFAULT_COMPONENT_SETTINGS)&&srcOnly.output==="3x"&&srcOnly.mode==="display"&&srcOnly.aspectCorrection===true&&srcOnly.playing===true,
+    check(equal(srcOnly.settings,api.DEFAULT_COMPONENT_SETTINGS)&&srcOnly.output==="2x"&&srcOnly.mode==="display"&&srcOnly.aspectCorrection===true&&srcOnly.playing===true,
       "src-only markup uses all public display defaults");
     expectFrame(srcOnly,expected(nativePNG.accept()),"src-only markup renders with default parameters");
     const outputEvents=[];srcOnly.addEventListener("render",event=>outputEvents.push(event.detail));
-    srcOnly.output="2x";
-    check(srcOnly.output==="2x"&&srcOnly.getAttribute("output")==="2x"&&srcOnly.state.display.output==="2x"&&outputEvents.at(-1).state.output==="2x","2x property reflects into markup, state, and render events");
-    expectFrame(srcOnly,expected(nativePNG.accept(),{},"2x"),"2x property renders VICE's window at double size");
-    srcOnly.setAttribute("output","3x");
-    check(srcOnly.output==="3x"&&srcOnly.state.display.output==="3x"&&outputEvents.at(-1).state.output==="3x","3x markup updates property, state, and render events");
-    expectFrame(srcOnly,expected(nativePNG.accept()),"3x attribute retains corrected rendering");
-    srcOnly.output="2x";srcOnly.removeAttribute("output");
-    check(srcOnly.output==="3x"&&srcOnly.state.display.output==="3x","removing output restores the 3x default");
+    srcOnly.output="3x";
+    check(srcOnly.output==="3x"&&srcOnly.getAttribute("output")==="3x"&&srcOnly.state.display.output==="3x"&&outputEvents.at(-1).state.output==="3x","3x property reflects into markup, state, and render events");
+    expectFrame(srcOnly,expected(nativePNG.accept(),{},"3x"),"3x property renders VICE's window enlarged");
+    srcOnly.setAttribute("output","2x");
+    check(srcOnly.output==="2x"&&srcOnly.state.display.output==="2x"&&outputEvents.at(-1).state.output==="2x","2x markup updates property, state, and render events");
+    expectFrame(srcOnly,expected(nativePNG.accept()),"2x attribute renders VICE's window at double size");
+    srcOnly.output="3x";srcOnly.removeAttribute("output");
+    check(srcOnly.output==="2x"&&srcOnly.state.display.output==="2x","removing output restores the 2x default");
     expectFrame(srcOnly,expected(nativePNG.accept()),"removed output restores default rendering");
     const pixelView=create({mode:"pixels"});pixelView.image=raw();await pixelView.ready;
     const pixelSource=accepted(raw());
-    check(pixelView.output==="3x"&&pixelView.state.display.output==="3x","Pixels markup uses the shared 3x default");
+    check(pixelView.output==="2x"&&pixelView.state.display.output==="2x","Pixels markup uses the shared 2x default");
     // VICE's factory settings draw the canonical colors with the CRT filter off.
     check(equal(paletteRows(pixelView.displayPalette),api.CANONICAL_PALETTE.map(c=>[c.r,c.g,c.b])),"the default displayPalette is the canonical palette");
-    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels default readback and canvas are exact corrected 3x");
+    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels default readback and canvas are exact corrected 2x");
     // The source's own colors by index: two off-canonical colors, the other fourteen indices unused.
     const sourceRows=(...images)=>{
       const rows=Array(16).fill(null);
@@ -284,12 +284,12 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       "sourcePalette keeps the source's own colors at their mapped indices and null elsewhere");
     offView.sourcePalette[offRows.findIndex(Boolean)].fill(0);
     check(equal(paletteSlots(offView.sourcePalette),offRows),"sourcePalette snapshots do not change subsequent results");
-    pixelView.output="2x";
-    expectFrame(pixelView,pixelExpected(pixelSource,{},"2x"),"Pixels output property selects exact corrected 2x");
-    pixelView.setAttribute("output","3x");
-    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels output attribute selects exact corrected 3x");
-    pixelView.output="2x";pixelView.removeAttribute("output");
-    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels removed output restores 3x");
+    pixelView.output="3x";
+    expectFrame(pixelView,pixelExpected(pixelSource,{},"3x"),"Pixels output property selects exact corrected 3x");
+    pixelView.setAttribute("output","2x");
+    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels output attribute selects exact corrected 2x");
+    pixelView.output="3x";pixelView.removeAttribute("output");
+    expectFrame(pixelView,pixelExpected(pixelSource),"Pixels removed output restores 2x");
     pixelView.output="2x";
     const defaultPixels=pixelView.readback();
     for(const settings of [{viceBrightness:67},{viceContrast:73},{viceSaturation:25},{viceTint:10},{viceGamma:2},{chipRevision:"vicii-first"}]){
@@ -516,7 +516,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(unrendered.frameSize===null&&unrendered.sourcePalette===null,"frameSize and sourcePalette are null before a frame is drawn");
     const vice=create({src:strikeforceURL});await vice.ready;
     check(vice.viceContrast===125&&vice.viceOddLineOffset===-12.5,"markup uses VICE's factory defaults");
-    const markupOptions={settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"3x",aspectCorrection:true};
+    const markupOptions={settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"2x",aspectCorrection:true};
     expectFrame(vice,api.renderVICE(strikeforce.indexedImage,markupOptions),"VICE markup renders the 125% factory defaults",
       api.renderVICE(strikeforce.indexedImage,{...markupOptions,deviceScale}));
     // VICE's Display frames draw with WebGL where the browser has WebGL 2 and its output passes the check against the
@@ -527,7 +527,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       accelerated?"VICE's WebGL check output equals the CPU's byte for byte":`WebGL 2 is unavailable (${webgl.error}); the WebGL checks below expect the CPU`);
     check(vice.state.display.accelerated===accelerated,accelerated?"VICE Display draws with WebGL":"VICE Display draws on the CPU");
     vice.viceContrast=125;vice.viceSaturation=125;
-    await expectVector(vice,vector("strikeforce","presentation3x"),"VICE 3x equals the Swift renderer's window at 3x",strikeforce.indexedImage);
+    vice.output="3x";await expectVector(vice,vector("strikeforce","presentation3x"),"VICE 3x equals the Swift renderer's window at 3x",strikeforce.indexedImage);
     vice.output="2x";await expectVector(vice,vector("strikeforce","presentation2x"),"VICE 2x equals VICE's window at double size",strikeforce.indexedImage);
     vice.aspectCorrection=false;await expectVector(vice,vector("strikeforce","square2x"),"VICE 2x without aspect correction is the double-size frame",strikeforce.indexedImage);
     vice.output="3x";await expectVector(vice,vector("strikeforce","square3x"),"VICE 3x without aspect correction",strikeforce.indexedImage);
@@ -560,7 +560,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const smallURL=resources+"VICE/TestImages/strikeforce-320x200.png";
     const smallImage=(await api.preparePNG(await (await fetch(smallURL)).blob())).accept().indexedImage;
     const small=create({src:smallURL,"vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;
-    small.removeAttribute("vice-gamma");await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x",smallImage);
+    small.removeAttribute("vice-gamma");small.output="3x";await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x",smallImage);
     small.output="2x";await expectVector(small,vector("strikeforce-320x200","presentation2x"),"320x200 at 2x is VICE's 600x400 window",smallImage);
     // Settings at the ends of their ranges, at each output and aspect mode: the canvas holds the CPU's device pixels.
     {

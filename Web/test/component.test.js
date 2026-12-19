@@ -12,7 +12,7 @@ test("missing display attributes restore the public defaults",()=>{
   for(const [name,property] of Object.entries(SETTING_ATTRIBUTES))assert.equal(parseAttribute(name,null),DEFAULT_COMPONENT_SETTINGS[property]);
   assert.equal(parseAttribute("chip-revision",null),"vicii-normal");
   assert.equal(parseAttribute("vice-contrast",null),125);assert.equal(parseAttribute("vice-odd-line-offset",null),-12.5);
-  assert.equal(parseAttribute("output",null),"3x");assert.equal(parseAttribute("aspect-correction",null),true);assert.equal(parseAttribute("phase-duration",null),20);
+  assert.equal(parseAttribute("output",null),"2x");assert.equal(parseAttribute("aspect-correction",null),true);assert.equal(parseAttribute("phase-duration",null),20);
 });
 test("output attributes accept 2x and 3x only",()=>{
   for(const value of ["2x","3x"])assert.equal(parseAttribute("output",value),value);
