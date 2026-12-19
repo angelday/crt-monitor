@@ -49,8 +49,6 @@
     const INSPECT_LINK = /^crtmonitor-inspect:\/\/open\?site=(c64gfx|csdb)&id=[1-9]\d{0,9}$/;
     const MAXIMUM_APP_NAME_LENGTH = 40;
     const GAP = 6;
-    // The scales bridge.js may ask for; without one, the component's default.
-    const OUTPUTS = ["2x", "3x"];
 
     if (!globalThis.customElements?.get(TAG)) {
         return;
@@ -102,16 +100,15 @@
         if (message.type !== "artwork") {
             return;
         }
-        const {phases, output, inspect, target} = message;
+        const {phases, inspect, target} = message;
         if (!Array.isArray(phases) || phases.length < 1 || phases.length > 2
             || !phases.every(phase => phase instanceof ArrayBuffer)
-            || (output != null && !OUTPUTS.includes(output))
             || (target != null && (!isGalleryTarget(target) || !mobyGallery?.states.has(target)))
             || (inspect != null && !isInspectLink(inspect))) {
             return;
         }
         const key = target ?? "single";
-        show(phases, output, inspect, key).catch(error => {
+        show(phases, inspect, key).catch(error => {
             restore(key);
             reportFailure(error, key);
         });
@@ -122,7 +119,7 @@
     document.documentElement.setAttribute(MARK, "display-ready");
     window.postMessage({channel: CHANNEL, type: "display-ready"}, location.origin);
 
-    async function show(phases, output, inspect, key) {
+    async function show(phases, inspect, key) {
         restore(key);
         document.documentElement.setAttribute(STATUS_MARK, "rendering");
         document.documentElement.removeAttribute(ERROR_MARK);
@@ -146,13 +143,10 @@
             && original.matches(".screenshot-gallery")
             && (isLemonGamePage() || (location.pathname === "/games/screen_gallery.php" && window.top !== window));
 
-        // Picture settings keep the component's defaults; the bridge can name
-        // the scale, including explicit 2x for MobyGames galleries.
+        // Picture settings keep the component's defaults: Display mode at 2x,
+        // VICE's window at double size, with aspect correction.
         const picture = document.createElement(TAG);
         picture.setAttribute(MARK, "display");
-        if (output) {
-            picture.setAttribute("output", output);
-        }
         picture.alt = key === "single" ? altText(original)
             : (original.closest("figure")?.querySelector("figcaption")?.textContent.trim() || altText(original));
         picture.hidden = true;

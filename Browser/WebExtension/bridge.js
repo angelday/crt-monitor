@@ -53,31 +53,21 @@
     });
 
     const C64GFX = {
-        // C64GFX shows its artwork enlarged, so the component's default 3x
-        // takes its place.
-        output: null,
         find: findC64GFXArtwork,
         fetch: fetchThroughBackground,
         inspectLink: () => idLink("c64gfx", location.pathname.match(/^\/image\/(\d+)\/?$/)?.[1])
     };
     const CSDB = {
-        // CSDb shows a screenshot at its own size beside the release details,
-        // and at twice that on its zoom page. At 3x the picture does not fit
-        // beside the details in most windows, and the page shrinks it, which
-        // softens the scanlines.
-        output: "2x",
         find: findCSDbScreenshot,
         fetch: fetchSameOrigin,
         inspectLink: () => idLink("csdb", new URLSearchParams(location.search).get("id"))
     };
     const MOBYGAMES = {
-        output: "2x",
         find: findMobyGamesScreenshot,
         fetch: fetchThroughBackground,
         inspectLink: () => null
     };
     const LEMON64 = {
-        output: "2x",
         find: findLemon64Screenshot,
         // Keep the browser's site session for screenshots behind Lemon64's bot check.
         fetch: urls => fetchSameOrigin(urls, "same-origin"),
@@ -251,8 +241,8 @@
         const phases = images.map(bytes => bytes.slice().buffer);
         status.stage = "sent";
         status.detail = "";
-        window.postMessage({channel: CHANNEL, type: "artwork", phases, output: site.output,
-            inspect}, location.origin, phases);
+        window.postMessage({channel: CHANNEL, type: "artwork", phases, inspect},
+            location.origin, phases);
     }
 
     async function showMobyGallery(request) {
@@ -281,7 +271,7 @@
                     }
                     const phases = images.map(bytes => bytes.slice().buffer);
                     window.postMessage({channel: CHANNEL, type: "artwork", phases,
-                        target: item.id, output: "2x", inspect: null},
+                        target: item.id, inspect: null},
                         location.origin, phases);
                 } catch (error) {
                     item.fetched = null;
