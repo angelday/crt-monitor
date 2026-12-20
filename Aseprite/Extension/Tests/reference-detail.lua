@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 
@@ -66,7 +66,7 @@ local render = assert(source:match('(local function drawsLogicalPixels.-\nend)\n
     .. assert(source:match('(local function performRenderImage.-)\nrenderImage = function'))
 local renderEnv = {
   bitmapMode = 'Multicolor', laced = { intent = false }, app = {},
-  -- Reference cels keep the helper's path, never CRT Monitor Native's.
+  -- Reference cels keep the helper's path, never the native live view's.
   live = { eligible = function() return false end },
   -- 160 wide: the render doubles it to 320.
   previewSprite = { width = 160, height = 200, pixelRatio = { width = 2, height = 1 } },

@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match('(local function findVICEExecutable.-)\nshowExportDialog = function'))
@@ -119,7 +119,7 @@ local dialog, launches, saves, alerts, locates = nil, 0, 0, 0, 0
 local valid, launchSucceeds, viceMissing, locateSucceeds = false, true, false, false
 local env = setmetatable({
   bitmapMode = 'Hires', dialogs = { preview = {} }, renderInProgress = false, laced = { intent = false },
-  -- The extracted source also defines CRT Monitor Native's docked CRT options.
+  -- The extracted source also defines the native live view's docked CRT options.
   live = {},
   canonicalC64Palette = {}, canonicalC64ColorNames = {},
   previewRefreshTimer = { start = function() end },

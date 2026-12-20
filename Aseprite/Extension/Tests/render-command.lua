@@ -1,8 +1,8 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 -- runRender takes the helper's --render arguments from helperRenderArguments,
--- which CRT Monitor Native's Export shares.
+-- which the native live view's Export shares.
 local implementation = assert(source:match('(local function helperRenderArguments%(.-\nend)\n')) .. '\n'
     .. assert(source:match('(local function runRender%(.-\nend)\n'))
 local commands, alerts, reports, shown, missing, inputWidth, printed = {}, {}, {}, nil, {}, nil, {}
@@ -53,7 +53,7 @@ local function same(actual, expected)
 end
 local function show(list) return "{ " .. table.concat(list, ", ") .. " }" end
 local function paths(sequence)
-  local stem = '/tmp/c64-crt-monitor-stem-' .. sequence
+  local stem = '/tmp/crt-monitor-stem-' .. sequence
   return stem .. '-input.png', stem .. '-output.pam', stem .. '-indexed.pam', stem .. '-vice.json'
 end
 

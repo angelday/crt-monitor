@@ -1203,8 +1203,8 @@ local function mappedColorIndices(colors)
     source:drawPixel(index - 1, 0, app.pixelColor.rgba(color.red, color.green, color.blue, 255))
   end
 
-  local inputPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-document-colors.png")
-  local outputPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-document-indices.pam")
+  local inputPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-document-colors.png")
+  local outputPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-document-indices.pam")
   removeTemporaryFiles(inputPath, outputPath)
   local saved = pcall(function()
     source:saveAs(inputPath)
@@ -1550,7 +1550,7 @@ function laced.importPair(firstPath, secondPath)
   end
 
   renderSequence = renderSequence + 1
-  local stem = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-laced-import-" .. renderSequence)
+  local stem = app.fs.joinPath(app.fs.tempPath, "crt-monitor-laced-import-" .. renderSequence)
   local intentPath, indexedPath = stem .. "-intent.png", stem .. "-indexed.pam"
   removeTemporaryFiles(intentPath, indexedPath)
   local mapped, indexed = pcall(function()
@@ -1880,7 +1880,7 @@ end
 local function runPRGExport(outputPath, borderIndex, capturedMode)
   if not previewSprite then return { can_export = false, reason = "The artwork document is no longer open." } end
   renderSequence = renderSequence + 1
-  local stem = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-prg-" .. renderSequence)
+  local stem = app.fs.joinPath(app.fs.tempPath, "crt-monitor-prg-" .. renderSequence)
   local inputPath, indexedPath = stem .. "-input.png", stem .. "-indexed.pam"
   capturedMode = capturedMode or bitmapMode
   removeTemporaryFiles(inputPath, indexedPath)
@@ -1946,7 +1946,7 @@ local function launchVICE(outputPath)
   if not executable then
     return false, "VICE was not found.", true
   end
-  local logPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-vice.log")
+  local logPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-vice.log")
   -- Check permission before detaching. Redirect every stream so the shell
   -- returns while VICE keeps running, independently of the Export dialog.
   local script = "test -x " .. Helper.shellQuote(executable) .. " && { "
@@ -3370,7 +3370,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     dialog:repaint()
   else
     dialog = Dialog {
-      -- CRT Monitor Native: Aseprite built with the live view.
+      -- The live view, in an Aseprite with the native integration.
       title = (liveView and "CRT Monitor Native v" or "CRT Monitor v") .. extensionVersion
           .. (angeldayFeatures and " angelday" or ""),
       resizeable = true,
@@ -3528,7 +3528,8 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
         text = "Export",
         onclick = function()
           -- A laced render saves its blend, as C64 Graphics Explorer's PNG still does.
-          -- A live CRT render saves the helper's render of the same source.
+          -- A live CRT render saves the helper's render of the same source, a
+          -- laced picture's blend included.
           local exported = laced.preview and laced.blend(laced.preview) or state.rendered
           if state.live and not state.unprocessed then
             exported = live.helperRender(state.sourceImage)
@@ -3586,6 +3587,8 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
             laced.flicker = dialog.data.laced_flicker
             laced.phaseIndex = 1
             saveDocumentProfile(previewSprite)
+            -- The live view keeps both phases and switches without a render.
+            live.retune()
             if laced.preview and laced.flicker then
               if not laced.timer.isRunning then laced.timer:start() end
             elseif laced.timer.isRunning then
@@ -3772,10 +3775,10 @@ local function runRender(sourceImage, sourceDescription, temporaryFileStem, onRe
 
   renderSequence = renderSequence + 1
   temporaryFileStem = temporaryFileStem .. "-" .. renderSequence
-  local inputPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-" .. temporaryFileStem .. "-input.png")
-  local outputPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-" .. temporaryFileStem .. "-output.pam")
-  local indexedPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-" .. temporaryFileStem .. "-indexed.pam")
-  local configurationPath = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-" .. temporaryFileStem .. "-vice.json")
+  local inputPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-" .. temporaryFileStem .. "-input.png")
+  local outputPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-" .. temporaryFileStem .. "-output.pam")
+  local indexedPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-" .. temporaryFileStem .. "-indexed.pam")
+  local configurationPath = app.fs.joinPath(app.fs.tempPath, "crt-monitor-" .. temporaryFileStem .. "-vice.json")
   removeTemporaryFiles(inputPath, outputPath, indexedPath, configurationPath)
   local saved = pcall(function()
     if sourcePalette then
@@ -3887,7 +3890,7 @@ function laced.render(sourceImage, sourceDescription, temporaryFileStem, onRefre
   end
 
   renderSequence = renderSequence + 1
-  local stem = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-" .. temporaryFileStem .. "-" .. renderSequence)
+  local stem = app.fs.joinPath(app.fs.tempPath, "crt-monitor-" .. temporaryFileStem .. "-" .. renderSequence)
   local configurationPath = stem .. "-vice.json"
   local inputs = { stem .. "-even-input.png", stem .. "-odd-input.png" }
   local outputs = { stem .. "-even-output.pam", stem .. "-odd-output.pam" }
@@ -4213,11 +4216,12 @@ makeActiveFrameImage = function()
   end)
 end
 
--- A monitor is live when Aseprite has the native view and the picture is not
--- laced: VICE renders a laced picture's two phases only through the helper.
+-- A monitor is live when Aseprite has the native view. A laced VICE picture is
+-- live only when the view also plays laced pictures, CRTMonitor.laced;
+-- otherwise the helper renders its phases.
 function live.eligible(sprite, frameNumber)
   if not CRTMonitor or CRTMonitor.version ~= 1 or not sprite or not frameNumber then return false end
-  return not (laced.intent and emulation ~= "MAME")
+  return not (laced.intent and emulation ~= "MAME") or CRTMonitor.laced == true
 end
 
 -- Every annotation layer, which the monitor leaves out as withPreviewArtwork does.
@@ -4243,6 +4247,11 @@ function live.options(sprite, usedTwoToOnePixels)
     managedPalette = managedPaletteSprite == sprite and sprite.colorMode == ColorMode.INDEXED,
     exclude = live.annotationLayerIds(sprite.layers)
   }
+  -- The view splits a laced picture as laced.split does, and alternates its
+  -- phases or shows their blend, following Flicker.
+  if laced.intent and emulation ~= "MAME" then
+    options.laced, options.lacedFlicker = true, laced.flicker
+  end
   if emulation == "MAME" then
     options.mame = { pixelAspect = mameSettings.pixelAspect, curvature = mameSettings.curvature }
     for _, color in ipairs(mameColors) do
@@ -4308,10 +4317,13 @@ function live.render(onRefresh, usedTwoToOnePixels)
   end
 
   local checkedBitmapMode = bitmapMode
+  -- A laced picture has no clash check, as on the helper's path.
   local checkClashes = emulation ~= "MAME" and clashCheck and not bitmapCanvasMismatch(checkedBitmapMode,
-      sourceImage.width // (usedTwoToOnePixels and 2 or 1), sourceImage.height)
+      sourceImage.width // (usedTwoToOnePixels and 2 or 1), sourceImage.height) and not options.laced
   local loaded, rendered, clashes = pcall(function()
-    local image = CRTMonitor.render(sourceImage, options)
+    -- The view renders a laced picture's phases itself; the monitor takes its
+    -- size from the first, as the helper's path does.
+    local image = CRTMonitor.render(options.laced and (laced.split(sourceImage)) or sourceImage, options)
     local analysis
     if checkClashes then
       local picture = C64Bitmap.pictureFromImage(CRTMonitor.indexed(sourceImage))
@@ -4340,28 +4352,48 @@ function live.render(onRefresh, usedTwoToOnePixels)
 end
 
 -- Export writes the helper's render, as it always has, from the live render's
--- source. Returns nil after telling the user when the helper fails.
+-- source: for a laced picture, the blend of its two phases' renders, as
+-- laced.render makes them. Returns nil after telling the user when the helper
+-- fails.
 function live.helperRender(sourceImage)
   renderSequence = renderSequence + 1
-  local stem = app.fs.joinPath(app.fs.tempPath, "c64-crt-monitor-export-" .. renderSequence)
-  local inputPath, outputPath, configurationPath = stem .. "-input.png", stem .. "-output.pam", stem .. "-vice.json"
-  removeTemporaryFiles(inputPath, outputPath, configurationPath)
+  local stem = app.fs.joinPath(app.fs.tempPath, "crt-monitor-export-" .. renderSequence)
+  local configurationPath = stem .. "-vice.json"
+  local sources, inputs, outputs = { sourceImage }, { stem .. "-input.png" }, { stem .. "-output.pam" }
+  local lacedPicture = live.current and live.current.options.laced
+  if lacedPicture then
+    sources = table.pack(laced.split(sourceImage))
+    inputs = { stem .. "-even-input.png", stem .. "-odd-input.png" }
+    outputs = { stem .. "-even-output.pam", stem .. "-odd-output.pam" }
+  end
+  local function removeFiles()
+    removeTemporaryFiles(configurationPath, table.unpack(inputs))
+    removeTemporaryFiles(table.unpack(outputs))
+  end
+  removeFiles()
   -- Helper execution can pump UI events; renders wait, as they do for Export.
   renderInProgress = true
   local ok, image = pcall(function()
-    sourceImage:saveAs(inputPath)
     if emulation ~= "MAME" and not writeVICEConfiguration(configurationPath, viceSettings) then
       error("could not write the VICE configuration")
     end
-    local render = helperRenderArguments(configurationPath, live.scale)
-    render[#render + 1] = inputPath
-    render[#render + 1] = outputPath
-    local succeeded, errors = Helper.run({ render })
-    if not succeeded or not app.fs.isFile(outputPath) then error(table.concat(errors, "\n")) end
-    return Helper.loadImage(outputPath)
+    local commands = {}
+    for index, source in ipairs(sources) do
+      source:saveAs(inputs[index])
+      local render = helperRenderArguments(configurationPath, live.scale)
+      render[#render + 1] = inputs[index]
+      render[#render + 1] = outputs[index]
+      commands[index] = render
+    end
+    local succeeded, errors = Helper.run(commands)
+    for _, path in ipairs(outputs) do
+      if not succeeded or not app.fs.isFile(path) then error(table.concat(errors, "\n")) end
+    end
+    if not lacedPicture then return Helper.loadImage(outputs[1]) end
+    return laced.blend({ phases = { Helper.loadImage(outputs[1]), Helper.loadImage(outputs[2]) } })
   end)
   renderInProgress = false
-  removeTemporaryFiles(inputPath, outputPath, configurationPath)
+  removeFiles()
   if not ok then
     print("crtdisplaykit: " .. tostring(image))
     app.alert {
@@ -4380,7 +4412,7 @@ local function performRenderImage(imageFactory, temporaryFileStem, refreshable)
   if refreshable and imageFactory == makeActiveFrameImage
       and live.eligible(liveSprite, previewFrameNumber or (app.frame and app.frame.frameNumber)) then
     live.render(function() renderImage(imageFactory, temporaryFileStem, true) end,
-        emulation ~= "MAME" and bitmapMode == "Multicolor" and drawsLogicalPixels(liveSprite))
+        emulation ~= "MAME" and bitmapMode == "Multicolor" and drawsLogicalPixels(liveSprite) and not laced.intent)
     return
   end
   live.current = nil

@@ -20,7 +20,7 @@ local Helper = {
   jobTimeout = 60,
   -- Aseprite asks the user to allow file and command access once per script
   -- file, and counts each call against the script whose function made it.
-  -- init replaces these with functions of c64-crt-monitor.lua, so that a new
+  -- init replaces these with functions of crt-monitor.lua, so that a new
   -- user trusts one script rather than two. These defaults serve the tests.
   access = {
     open = function(path, mode) return io.open(path, mode) end,
@@ -31,7 +31,7 @@ local Helper = {
   }
 }
 
-local namePrefix = string.format("c64-crt-monitor-%d-%06x", os.time(), math.random(0, 0xffffff))
+local namePrefix = string.format("crt-monitor-%d-%06x", os.time(), math.random(0, 0xffffff))
 local nameSequence = 0
 
 -- A name no other file of this session or another Aseprite uses, for a job or

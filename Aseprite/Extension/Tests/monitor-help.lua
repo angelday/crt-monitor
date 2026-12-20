@@ -5,8 +5,8 @@ local function read(name)
   file:close()
   return text
 end
-local source = read('c64-crt-monitor.lua')
-local keys = read('c64-crt-monitor.aseprite-keys')
+local source = read('crt-monitor.lua')
+local keys = read('crt-monitor.aseprite-keys')
 local dialogs = assert(source:match('(local function refreshPreviewInfo.-)\n%-%- Canvas sizes'))
 local helpTitle = 'Help and keyboard shortcuts'
 

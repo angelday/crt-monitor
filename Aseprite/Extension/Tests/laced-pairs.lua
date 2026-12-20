@@ -1,7 +1,7 @@
 -- Laced pictures: the split is the exact inverse of CRTDisplayKit's
 -- reconstructIntent, alignment picks the unshifted phase as DisplayKit does,
 -- and the blend averages in linear light.
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match(

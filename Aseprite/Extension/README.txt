@@ -156,7 +156,6 @@ Changelog
 
 2.1
 
-- CRT Monitor Native: In a copy of Aseprite built with CRT Monitor Native for macOS, this extension shows a live CRT view that follows every brush stroke and zooms and pans like Aseprite's Preview window. Build instructions are at https://github.com/angelday/crt-monitor.
 - 2:1 pixels now come from your document. In Multicolor, the monitor shows pixels double-wide when the canvas is 160 pixels wide or "Sprite → Properties... → Pixel Aspect Ratio" is set to Double-wide Pixels (2:1). The 2:1 pixels checkbox is gone from First-Time Document Setup and the monitor, and a choice saved with an earlier version no longer applies.
 
 2.0 (2026-12-16)
@@ -196,7 +195,7 @@ C64 CRT Monitor is now CRT Monitor and works on macOS, Windows, and Linux. Pixel
 Source code
 ===========
 
-CRT Monitor is developed in the open at https://github.com/angelday/crt-monitor, which also has CRT Monitor Native. Matching source and build instructions for each release are available as a separate download alongside the extension on the release page. SOURCE.txt inside the installed extension identifies the exact source ZIP and its SHA-256. You do not need to download or install the source ZIP to use CRT Monitor. License notices are included in the extension's licenses folder.
+CRT Monitor is developed in the open at https://github.com/angelday/crt-monitor. Matching source and build instructions for each release are available as a separate download alongside the extension on the release page. SOURCE.txt inside the installed extension identifies the exact source ZIP and its SHA-256. You do not need to download or install the source ZIP to use CRT Monitor. License notices are included in the extension's licenses folder.
 
 Contact
 =======

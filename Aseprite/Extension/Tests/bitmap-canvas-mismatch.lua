@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match('(local function bitmapCanvasMismatch.-)\nshowRenderedImage = function'))
@@ -15,8 +15,8 @@ assert(mismatch('Hires', 320, 208) == 'canvas 320x208 (needs 320x200)')
 assert(mismatch('Multicolor', 384, 272) == 'canvas 384x272 (needs 160x200 or 320x200)')
 assert(mismatch('Multicolor', 160, 199) == 'canvas 160x199 (needs 160x200 or 320x200)')
 
--- Every caller, the helper's render and CRT Monitor Native's, passes the canvas
--- width before 2:1 doubling; the source divides it.
+-- Every caller, the helper's render and the native live view's, passes the
+-- canvas width before 2:1 doubling; the source divides it.
 assert(select(2, source:gsub('bitmapCanvasMismatch%(', '')) == 4)
 for _, caller in ipairs({ 'local checkClashes = not mame and clashCheck and not bitmapCanvasMismatch(',
     'local checkClashes = emulation ~= "MAME" and clashCheck and not bitmapCanvasMismatch(' }) do

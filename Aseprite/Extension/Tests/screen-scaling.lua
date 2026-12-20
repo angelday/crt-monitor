@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 
@@ -11,7 +11,7 @@ local app = {
 }
 local env = setmetatable({
   app = app,
-  dofile = function() return { uniqueName = function() return 'c64-crt-monitor-test-1' end } end,
+  dofile = function() return { uniqueName = function() return 'crt-monitor-test-1' end } end,
   Timer = function(t)
     function t:start() guard = self end
     function t:stop() guard = nil end

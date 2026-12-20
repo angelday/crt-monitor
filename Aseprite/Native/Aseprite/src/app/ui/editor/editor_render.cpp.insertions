@@ -1,5 +1,0 @@
-sha256 a48ddeda387da263fca7463e14a6685530022159ea54597968ca593e80ff5b06
-after 145 1
-  m_previewImage = PreviewImage{ layer, frame, image, tileset, pos, blendMode };
-after 150 1
-  m_previewImage.reset();

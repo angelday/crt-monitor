@@ -3,7 +3,7 @@
 -- sh '<script>' "$PPID". The script's watcher waits for Aseprite, which started
 -- the shell, to exit, and starts it again if the ticket says restart. A child
 -- Lua process stands in for Aseprite: this file runs itself as that child.
-local monitorPath = 'Aseprite/Extension/src/c64-crt-monitor.lua'
+local monitorPath = 'Aseprite/Extension/src/crt-monitor.lua'
 local helperPath = 'Aseprite/Extension/src/crtdisplaykit-helper.lua'
 local function quote(value) return "'" .. value:gsub("'", "'\\''") .. "'" end
 local function exists(path)
@@ -65,7 +65,7 @@ assert(os.execute('mkdir -p ' .. quote(root)))
 local marker = root .. '/started'
 writeAll(root .. '/aseprite', '#!/bin/sh\necho started > ' .. quote(marker) .. '\n')
 assert(os.execute('chmod +x ' .. quote(root .. '/aseprite')))
-local ticket = root .. '/c64-crt-monitor-test.restart'
+local ticket = root .. '/crt-monitor-test.restart'
 local function runChild(mode)
   assert(os.execute(quote(arg[-1]) .. ' ' .. quote(arg[0]) .. ' child ' .. mode .. ' ' .. quote(root) .. ' '
       .. quote(ticket)))
@@ -76,7 +76,7 @@ assert(wait(function() return exists(marker) end), 'the watcher started Aseprite
 assert(wait(function() return not exists(ticket) end), 'the watcher deletes the ticket')
 local executed = readAll(root .. '/executed')
 assert(executed:match("^sh '" .. root:gsub("'", "'\\''"):gsub('%p', '%%%0')
-    .. "/c64%-crt%-monitor%-[%w%-]+%.sh' \"%$PPID\"$"), executed)
+    .. "/crt%-monitor%-[%w%-]+%.sh' \"%$PPID\"$"), executed)
 
 os.remove(marker)
 runChild('cancel')

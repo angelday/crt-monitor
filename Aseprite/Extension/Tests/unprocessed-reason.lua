@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match('(local function unprocessedReason.-)\nlocal function unprocessedPreviewImage'))

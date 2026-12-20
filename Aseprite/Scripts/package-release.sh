@@ -10,7 +10,7 @@ extension_root="${repository_root}/Aseprite/Extension/src"
 output_directory="${repository_root}/Aseprite/Extension/Distribution"
 # The customer guide, with the changelog, that every package and release carries.
 customer_readme="${repository_root}/Aseprite/Extension/README.txt"
-signing_identity="${C64_CRT_MONITOR_SIGNING_IDENTITY:-}"
+signing_identity="${CRT_MONITOR_SIGNING_IDENTITY:-}"
 
 # Personal builds are always macOS-only. The standard package can also
 # include both C++ helpers, built from the same CRTDisplayKit checkout.
@@ -70,15 +70,15 @@ if [[ -z "${signing_identity}" ]]; then
   # when the calling environment uses a legacy text encoding.
   signing_identity="$(security find-identity -v -p codesigning | awk '/"Developer ID Application:/ { print $2; exit }')"
   if [[ -z "${signing_identity}" ]]; then
-    print -u2 "A Developer ID Application certificate is required. Install one, or set C64_CRT_MONITOR_SIGNING_IDENTITY."
+    print -u2 "A Developer ID Application certificate is required. Install one, or set CRT_MONITOR_SIGNING_IDENTITY."
     exit 1
   fi
 elif [[ "${signing_identity}" != Developer\ ID\ Application:* ]]; then
-  print -u2 "C64_CRT_MONITOR_SIGNING_IDENTITY must name a Developer ID Application certificate."
+  print -u2 "CRT_MONITOR_SIGNING_IDENTITY must name a Developer ID Application certificate."
   exit 1
 fi
 
-release_temporary_directory="$(mktemp -d /tmp/c64-crt-monitor-release.XXXXXX)"
+release_temporary_directory="$(mktemp -d /tmp/crt-monitor-release.XXXXXX)"
 trap 'rm -rf "${release_temporary_directory}"' EXIT
 staging_directory="${release_temporary_directory}/CRTMonitor"
 source_staging_directory="${release_temporary_directory}/${source_archive_name}"
@@ -167,20 +167,20 @@ fi
 cp "${extension_root}/package.json" "${extension_root}/c64-bitmap.lua" "${extension_root}/crtdisplaykit-helper.lua" "${staging_directory}/"
 # The source keeps angelday features off and marks their key bindings; a release
 # drops those bindings, and an angelday build switches the features on.
-staged_lua="${staging_directory}/c64-crt-monitor.lua"
-staged_keys="${staging_directory}/c64-crt-monitor.aseprite-keys"
-if [[ "$(grep -c '^local angeldayFeatures = false$' "${extension_root}/c64-crt-monitor.lua")" != 1 ]]; then
-  print -u2 "c64-crt-monitor.lua must contain exactly one 'local angeldayFeatures = false' line."
+staged_lua="${staging_directory}/crt-monitor.lua"
+staged_keys="${staging_directory}/crt-monitor.aseprite-keys"
+if [[ "$(grep -c '^local angeldayFeatures = false$' "${extension_root}/crt-monitor.lua")" != 1 ]]; then
+  print -u2 "crt-monitor.lua must contain exactly one 'local angeldayFeatures = false' line."
   exit 1
 fi
 if [[ "${angelday_build}" == true ]]; then
   sed 's/^local angeldayFeatures = false$/local angeldayFeatures = true/' \
-    "${extension_root}/c64-crt-monitor.lua" > "${staged_lua}"
-  cp "${extension_root}/c64-crt-monitor.aseprite-keys" "${staged_keys}"
+    "${extension_root}/crt-monitor.lua" > "${staged_lua}"
+  cp "${extension_root}/crt-monitor.aseprite-keys" "${staged_keys}"
   grep -q '^local angeldayFeatures = true$' "${staged_lua}"
 else
-  cp "${extension_root}/c64-crt-monitor.lua" "${staged_lua}"
-  grep -v '<!-- angelday -->' "${extension_root}/c64-crt-monitor.aseprite-keys" > "${staged_keys}"
+  cp "${extension_root}/crt-monitor.lua" "${staged_lua}"
+  grep -v '<!-- angelday -->' "${extension_root}/crt-monitor.aseprite-keys" > "${staged_keys}"
   if grep -q 'C64ToggleSwitchLayer\|C64ToggleUntouchedCellsLayer' "${staged_keys}"; then
     print -u2 "Release key bindings still reference angelday commands."
     exit 1
@@ -193,7 +193,7 @@ mkdir -p "${staging_directory}/samples"
 cp "${output_directory}/samples/"*.png "${staging_directory}/samples/"
 if [[ "${angelday_build}" == false ]]; then
   mkdir -p "${source_staging_directory}/extension"
-  cp "${staging_directory}/"{package.json,c64-crt-monitor.lua,c64-bitmap.lua,crtdisplaykit-helper.lua,c64-crt-monitor.aseprite-keys,README.txt} "${source_staging_directory}/extension/"
+  cp "${staging_directory}/"{package.json,crt-monitor.lua,c64-bitmap.lua,crtdisplaykit-helper.lua,crt-monitor.aseprite-keys,README.txt} "${source_staging_directory}/extension/"
   cp -R "${staging_directory}/licenses" "${source_staging_directory}/"
   {
     print "CRT Monitor ${extension_version}"
@@ -228,7 +228,7 @@ https://angelday.itch.io/commodore-64-crt-monitor
 The source archive is not installed into Aseprite.
 EOF
 fi
-package_entries=(package.json c64-crt-monitor.lua c64-bitmap.lua crtdisplaykit-helper.lua c64-crt-monitor.aseprite-keys bin licenses README.txt samples)
+package_entries=(package.json crt-monitor.lua c64-bitmap.lua crtdisplaykit-helper.lua crt-monitor.aseprite-keys bin licenses README.txt samples)
 if [[ "${angelday_build}" == false ]]; then
   package_entries+=(SOURCE.txt)
 fi

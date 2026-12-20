@@ -1,5 +1,5 @@
 {
-  "name": "c64-crt-monitor",
+  "name": "crt-monitor",
   "displayName": "CRT Monitor",
   "description": "Authentic CRT emulation for pixel art in Aseprite, featuring VICE's Commodore 64 PAL display and MAME's CRT-Geom Deluxe.",
   "version": "2.1",
@@ -15,13 +15,13 @@
   "contributes": {
     "keys": [
       {
-        "id": "c64-crt-monitor-keys",
-        "path": "./c64-crt-monitor.aseprite-keys"
+        "id": "crt-monitor-keys",
+        "path": "./crt-monitor.aseprite-keys"
       }
     ],
     "scripts": [
       {
-        "path": "./c64-crt-monitor.lua"
+        "path": "./crt-monitor.lua"
       }
     ]
   }

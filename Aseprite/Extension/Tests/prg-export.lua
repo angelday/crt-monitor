@@ -1,4 +1,4 @@
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match('(local function runPRGExport.-)\nshowExportDialog = function'))
@@ -44,8 +44,8 @@ assert(export(nil, 6).can_export)
 local firstInput = writes[1].filename
 assert(type(writes[1]) == 'table' and writes[1].palette[1] == 'canonical')
 assert(#command == 1 and #command[1] == 2 and command[1][1] == firstInput
-    and command[1][2] == '/tmp/c64-crt-monitor-prg-1-indexed.pam')
-assert(checks[1].file == '/tmp/c64-crt-monitor-prg-1-indexed.pam' and checks[1].mode == 'multicolor'
+    and command[1][2] == '/tmp/crt-monitor-prg-1-indexed.pam')
+assert(checks[1].file == '/tmp/crt-monitor-prg-1-indexed.pam' and checks[1].mode == 'multicolor'
     and checks[1].pixelWidth == 1)
 assert(#files == 0)
 -- Explicit dialog mode is retained even if CRT options changed while it was open.

@@ -1,10 +1,10 @@
 -- Aseprite asks the user to allow file and command access once per script
 -- file, naming the script of the function that called io.open, os.execute, and
 -- the rest: debug.getinfo(2, "S") from inside the call. Every such call the
--- helper module makes must come from c64-crt-monitor.lua, so that a new user
+-- helper module makes must come from crt-monitor.lua, so that a new user
 -- trusts one script, not two. This runs init and the helper module under their
 -- own file names, with fakes that record their caller as Aseprite does.
-local monitorPath = 'Aseprite/Extension/src/c64-crt-monitor.lua'
+local monitorPath = 'Aseprite/Extension/src/crt-monitor.lua'
 local helperPath = 'Aseprite/Extension/src/crtdisplaykit-helper.lua'
 local file = assert(io.open(monitorPath, 'rb'))
 local source = file:read('a')
@@ -108,4 +108,4 @@ for _, kind in ipairs({ 'open', 'remove', 'rename', 'execute', 'makeAllDirectori
   assert(seen[kind], kind .. ' was not exercised')
 end
 
-print('Every file and command access of the helper module comes from c64-crt-monitor.lua.')
+print('Every file and command access of the helper module comes from crt-monitor.lua.')

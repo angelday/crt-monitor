@@ -59,7 +59,7 @@ assert(not ok and readAll(log) == 'fail\0\n', 'a failed command stops the next')
 assert(not io.open(root .. '/injected', 'rb'), 'nothing in an argument reached the shell')
 assert(#executed == 2)
 for _, command in ipairs(executed) do
-  assert(command:match("^sh '" .. scripts:gsub('%p', '%%%0') .. "/c64%-crt%-monitor%-[%w%-]+%.sh'$"), command)
+  assert(command:match("^sh '" .. scripts:gsub('%p', '%%%0') .. "/crt%-monitor%-[%w%-]+%.sh'$"), command)
 end
 local listing = assert(io.popen('ls -A ' .. quote(scripts)))
 assert(listing:read('a') == '', 'the scripts are deleted after they run')
@@ -113,7 +113,7 @@ local windows = setmetatable({
 }, { __index = _G })
 local windowsHelper = loadHelper(windows)
 assert(windowsHelper.windows == true)
-windowsHelper.path = 'C:\\Program Files\\Aseprite\\extensions\\c64-crt-monitor\\bin\\windows\\crtdisplaykit-jobs.exe'
+windowsHelper.path = 'C:\\Program Files\\Aseprite\\extensions\\crt-monitor\\bin\\windows\\crtdisplaykit-jobs.exe'
 -- Short timeouts, so that the blocked and stalled runners below fail quickly.
 windowsHelper.jobStartTimeout, windowsHelper.jobTimeout = 0.05, 0.2
 local runJobs = windowsHelper.run
@@ -159,7 +159,7 @@ assert(#left == 1 and left[1]:match('%.run$'), 'only the stalled runner\'s claim
 
 -- Jobs and restart tickets share one sequence of names, never reused.
 local first, second = windowsHelper.uniqueName(), windowsHelper.uniqueName()
-assert(first:match('^c64%-crt%-monitor%-%d+%-%x+%-%d+$') and first ~= second)
+assert(first:match('^crt%-monitor%-%d+%-%x+%-%d+$') and first ~= second)
 
 assert(os.execute('rm -rf ' .. quote(root)))
 print('Helper runner checks passed: quoted shell commands that stop at a failure, Windows job files with one runner per call, error lines, start jobs, refused line breaks, and blocked and stalled runners.')

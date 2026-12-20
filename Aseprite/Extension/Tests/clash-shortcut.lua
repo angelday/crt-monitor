@@ -1,6 +1,6 @@
 -- Run the standard extension with each platform's helper selection. The
 -- checkbox and keyboard command share the layer, profile and refresh path.
-local file = assert(io.open('Aseprite/Extension/src/c64-crt-monitor.lua', 'rb'))
+local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('a')
 file:close()
 for _, host in ipairs({ 'windows', 'linux', 'macos' }) do
