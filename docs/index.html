@@ -22,13 +22,13 @@
     <section aria-labelledby="web">
       <h2 id="web">Web component</h2>
       <figure>
-        <crt-monitor src="examples/129117.png" inspector alt="Artwork from the C64 scene, depicting an eagle and a cobra, rendered with VICE's PAL CRT emulation">
+        <crt-monitor src="examples/129117.png" renderer="vice" input="c64" inspector alt="Artwork from the C64 scene, depicting an eagle and a cobra, rendered with VICE's PAL CRT emulation">
           <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Original artwork from the C64 scene depicting an eagle and a cobra">
         </crt-monitor>
         <figcaption>C64 artwork is remapped to the C64's color palette and rendered in real time with the VICE emulator's CRT engine. Click to show the CRT color controls.</figcaption>
       </figure>
       <pre><code>&lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;
-&lt;crt-monitor src="129117.png" inspector&gt;&lt;/crt-monitor&gt;</code></pre>
+&lt;crt-monitor src="129117.png" renderer="vice" input="c64" inspector&gt;&lt;/crt-monitor&gt;</code></pre>
       <p>Look at <a href="examples/">example uses</a> or read the <a href="https://github.com/angelday/crt-monitor/tree/main/Web">web component documentation</a>.</p>
     </section>
 
