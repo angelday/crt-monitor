@@ -1,4 +1,4 @@
-// CRTDisplayKit 0.3.0 (169e887)
+// CRTDisplayKit 0.3.0 (070d686)
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 // WebGL 2 adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
 // Copyright (C) 2010-2012 cgwg, Themaister and DOLLS (vertex shader)
@@ -2676,8 +2676,21 @@ function prepareImageImport(input, { metadata = null, diagnosticColorLimit = 256
     fail("preparation", "invalidPNGMetadata");
   }
   const ownedMetadata = metadata;
-  const colors = orderSourceColors(scan.colors, ownedMetadata), canonical = colors.every((c) => canonicalLookup.has(colorKey(c)));
-  const known = canonical ? null : matchDeclaredPalette(colors, ownedMetadata) ?? matchKnownPalette(colors, targetIndices);
+  const colors = orderSourceColors(scan.colors, ownedMetadata);
+  const { recognition, mappings } = proposeImport(colors, ownedMetadata);
+  return new PreparedImageImport({
+    sourceImage,
+    metadata: ownedMetadata,
+    colors,
+    mappings,
+    mask: transparencyMask(raw),
+    status: recognition.kind === "canonical" ? "alreadyCanonical" : "needsMapping",
+    recognition
+  });
+}
+function proposeImport(colors, metadata) {
+  const canonical = colors.every((c) => canonicalLookup.has(colorKey(c)));
+  const known = canonical ? null : matchDeclaredPalette(colors, metadata) ?? matchKnownPalette(colors, targetIndices);
   const recognition = Object.freeze({
     kind: canonical ? "canonical" : known ? "known" : "inferred",
     isRecognized: canonical || known !== null,
@@ -2691,18 +2704,80 @@ function prepareImageImport(input, { metadata = null, diagnosticColorLimit = 256
   ) : known ? immutableMappings(
     colors.map((sourceColor, i) => ({ sourceColor, targetIndex: known.targets[i] }))
   ) : proposeAvailableMappings(colors);
+  return { recognition, mappings };
+}
+function transparencyMask(raw) {
   const mask = new Uint8Array(raw.width * raw.height);
   for (let i = 0; i < mask.length; i++) {
     mask[i] = raw.rgba[i * 4 + 3] === 0 ? 1 : 0;
   }
-  return new PreparedImageImport({
-    sourceImage,
-    metadata: ownedMetadata,
-    colors,
-    mappings,
-    mask,
-    status: canonical ? "alreadyCanonical" : "needsMapping",
-    recognition
+  return mask;
+}
+function prepareSharedImports(inputs, { diagnosticColorLimit = 256, limits = DEFAULT_IMPORT_LIMITS } = {}) {
+  if (!Number.isSafeInteger(diagnosticColorLimit) || diagnosticColorLimit < 16) {
+    fail("preparation", "invalidDiagnosticColorLimit", { limit: diagnosticColorLimit });
+  }
+  const union = /* @__PURE__ */ new Map();
+  const exceeded = () => fail("preparation", "tooManyColors", {
+    count: Object.freeze({ kind: "exceeds", value: diagnosticColorLimit }),
+    maximum: 16
+  });
+  const scanned = inputs.map((input) => {
+    validateLimits(input.width, input.height, limits);
+    const sourceImage = asDecodedImage(input), raw = decodedStorage.get(sourceImage);
+    let colors = Object.freeze([]);
+    try {
+      const scan = scanSourceColors(raw.rgba, { stoppingAfter: diagnosticColorLimit });
+      if (scan.exceededLimit) {
+        exceeded();
+      }
+      colors = scan.colors;
+    } catch (error) {
+      if (error.code === "partiallyTransparentPixel") {
+        fail("preparation", error.code, error.details);
+      }
+      if (error.code !== "noPixels") {
+        throw error;
+      }
+    }
+    for (const color of colors) {
+      union.set(colorKey(color), color);
+    }
+    if (union.size > diagnosticColorLimit) {
+      exceeded();
+    }
+    return { sourceImage, raw, colors };
+  });
+  if (!union.size) {
+    fail("preparation", "noVisiblePixels");
+  }
+  if (union.size > 16) {
+    fail("preparation", "tooManyColors", {
+      count: Object.freeze({ kind: "exact", value: union.size }),
+      maximum: 16
+    });
+  }
+  const sourceColors = Object.freeze([...union.values()]);
+  const { recognition, mappings } = proposeImport(sourceColors, null);
+  const targets = new Map(mappings.map((m) => [colorKey(m.sourceColor), m.targetIndex]));
+  const pictures = scanned.map(
+    ({ sourceImage, raw, colors }) => new PreparedImageImport({
+      sourceImage,
+      metadata: null,
+      colors,
+      mappings: immutableMappings(
+        colors.map((sourceColor) => ({ sourceColor, targetIndex: targets.get(colorKey(sourceColor)) }))
+      ),
+      mask: transparencyMask(raw),
+      status: recognition.kind === "canonical" ? "alreadyCanonical" : "needsMapping",
+      recognition
+    })
+  );
+  return Object.freeze({
+    sourceColors,
+    proposedMappings: mappings,
+    sourcePaletteRecognition: recognition,
+    pictures: Object.freeze(pictures)
   });
 }
 function evenColumnPairingBias(input) {
@@ -3909,6 +3984,9 @@ var PreparedPicture = class {
 function pictureValues(picture) {
   return storage.get(picture);
 }
+function createPicture(values) {
+  return new PreparedPicture(values);
+}
 function rgbPicture(decoded) {
   const { width, height, alphaMode } = decoded;
   const bytes = decoded.rgba;
@@ -3961,6 +4039,419 @@ async function preparePNGPicture(input, { kind, signal, limits, diagnosticColorL
     throw new C64ImportError("pngAdapter", "aborted");
   }
   return preparePicture(decoded.image, { kind, metadata: decoded.metadata, limits, diagnosticColorLimit });
+}
+
+// src/internal/gif.js
+var MAXIMUM_ANIMATION_PIXEL_COUNT = 33554432;
+function fail2(code, details) {
+  throw new C64ImportError("gifAdapter", code, details);
+}
+function isGIF(bytes) {
+  return bytes.length >= 6 && bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 56 && (bytes[4] === 55 || bytes[4] === 57) && bytes[5] === 97;
+}
+function gifScreenSize(bytes) {
+  if (!isGIF(bytes) || bytes.length < 10) {
+    fail2("invalidGIF");
+  }
+  return { width: bytes[6] | bytes[7] << 8, height: bytes[8] | bytes[9] << 8 };
+}
+var TRUNCATED = /* @__PURE__ */ Symbol("truncated");
+function reader(bytes) {
+  let offset = 0;
+  const need = (count) => {
+    if (offset + count > bytes.length) {
+      throw TRUNCATED;
+    }
+  };
+  return {
+    get offset() {
+      return offset;
+    },
+    byte() {
+      need(1);
+      return bytes[offset++];
+    },
+    short() {
+      need(2);
+      offset += 2;
+      return bytes[offset - 2] | bytes[offset - 1] << 8;
+    },
+    bytes(count) {
+      need(count);
+      offset += count;
+      return bytes.subarray(offset - count, offset);
+    },
+    // A run of data sub-blocks up to its zero-length terminator, joined.
+    subBlocks() {
+      const chunks = [];
+      let total = 0;
+      for (let size = this.byte(); size !== 0; size = this.byte()) {
+        chunks.push(this.bytes(size));
+        total += size;
+      }
+      if (chunks.length === 1) {
+        return chunks[0];
+      }
+      const data = new Uint8Array(total);
+      let position = 0;
+      for (const chunk of chunks) {
+        data.set(chunk, position);
+        position += chunk.length;
+      }
+      return data;
+    }
+  };
+}
+function colorTable(read, size) {
+  const entries = read.bytes(size * 3), table = new Int32Array(size);
+  for (let i = 0; i < size; i++) {
+    table[i] = entries[i * 3] << 16 | entries[i * 3 + 1] << 8 | entries[i * 3 + 2];
+  }
+  return table;
+}
+function decodeLZW(data, minimumCodeSize, pixelCount) {
+  const indices = new Uint8Array(pixelCount);
+  if (minimumCodeSize < 1 || minimumCodeSize > 11) {
+    return { indices, count: 0 };
+  }
+  const clear = 1 << minimumCodeSize, end = clear + 1;
+  const prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), first = new Uint8Array(4096), lengths = new Uint16Array(4096);
+  for (let code = 0; code < clear; code++) {
+    suffix[code] = first[code] = code;
+    lengths[code] = 1;
+  }
+  let codeSize = minimumCodeSize + 1, next = end + 1, previous = -1, bits = 0, bitCount = 0, count = 0;
+  for (let i = 0; i < data.length && count < pixelCount; i++) {
+    bits |= data[i] << bitCount;
+    bitCount += 8;
+    while (bitCount >= codeSize && count < pixelCount) {
+      const code = bits & (1 << codeSize) - 1;
+      bits >>>= codeSize;
+      bitCount -= codeSize;
+      if (code === clear) {
+        codeSize = minimumCodeSize + 1;
+        next = end + 1;
+        previous = -1;
+        continue;
+      }
+      if (code === end) {
+        return { indices, count };
+      }
+      if (previous === -1) {
+        if (code >= clear) {
+          return { indices, count };
+        }
+        indices[count++] = code;
+        previous = code;
+        continue;
+      }
+      if (code > next || code === next && next === 4096) {
+        return { indices, count };
+      }
+      if (next < 4096) {
+        prefix[next] = previous;
+        suffix[next] = code === next ? first[previous] : first[code];
+        first[next] = first[previous];
+        lengths[next] = lengths[previous] + 1;
+        next++;
+        if (next === 1 << codeSize && codeSize < 12) {
+          codeSize++;
+        }
+      }
+      const length = lengths[code];
+      let position = count + length - 1;
+      for (let entry = code; ; entry = prefix[entry]) {
+        if (position < pixelCount) {
+          indices[position] = suffix[entry];
+        }
+        if (lengths[entry] === 1) {
+          break;
+        }
+        position--;
+      }
+      count = Math.min(pixelCount, count + length);
+      previous = code;
+    }
+  }
+  return { indices, count };
+}
+function rowOrder(height, interlaced) {
+  const rows = new Uint32Array(height);
+  if (!interlaced) {
+    for (let y = 0; y < height; y++) rows[y] = y;
+    return rows;
+  }
+  let row = 0;
+  for (const [start, step] of [[0, 8], [4, 8], [2, 4], [1, 2]]) {
+    for (let y = start; y < height; y += step) rows[row++] = y;
+  }
+  return rows;
+}
+function readBlocks(bytes) {
+  const read = reader(bytes);
+  read.bytes(6);
+  const screenWidth = read.short(), screenHeight = read.short(), packed = read.byte();
+  read.byte();
+  read.byte();
+  const globalTable = packed & 128 ? colorTable(read, 2 << (packed & 7)) : null;
+  const images = [];
+  let control = null, loopCount = null;
+  try {
+    for (; ; ) {
+      const introducer = read.byte();
+      if (introducer === 59) {
+        break;
+      }
+      if (introducer === 33) {
+        const label = read.byte();
+        if (label === 249) {
+          const data = read.subBlocks();
+          if (data.length >= 4) {
+            control = {
+              disposal: data[0] >> 2 & 7,
+              transparentIndex: data[0] & 1 ? data[3] : -1,
+              delayMilliseconds: (data[1] | data[2] << 8) * 10
+            };
+          }
+        } else if (label === 255) {
+          const size = read.byte(), identifier = String.fromCharCode(...read.bytes(size));
+          for (let block = read.byte(); block !== 0; block = read.byte()) {
+            const data = read.bytes(block);
+            if (loopCount === null && (identifier === "NETSCAPE2.0" || identifier === "ANIMEXTS1.0") && data.length >= 3 && data[0] === 1) {
+              loopCount = data[1] | data[2] << 8;
+            }
+          }
+        } else {
+          read.subBlocks();
+        }
+      } else if (introducer === 44) {
+        const left = read.short(), top = read.short(), width = read.short(), height = read.short(), flags = read.byte();
+        const table = flags & 128 ? colorTable(read, 2 << (flags & 7)) : globalTable;
+        const minimumCodeSize = read.byte(), data = read.subBlocks();
+        images.push({ left, top, width, height, interlaced: (flags & 64) !== 0, table, minimumCodeSize, data, control });
+        control = null;
+      } else {
+        break;
+      }
+    }
+  } catch (error) {
+    if (error !== TRUNCATED) {
+      throw error;
+    }
+  }
+  return { screenWidth, screenHeight, images, loopCount };
+}
+function decodeGIF(bytes, { limits = DEFAULT_IMPORT_LIMITS } = {}) {
+  if (!isGIF(bytes)) {
+    fail2("invalidGIF");
+  }
+  let blocks;
+  try {
+    blocks = readBlocks(bytes);
+  } catch (error) {
+    if (error === TRUNCATED) {
+      fail2("unreadableImage");
+    }
+    throw error;
+  }
+  const { images, loopCount } = blocks;
+  if (!images.length) {
+    fail2("noFrames");
+  }
+  let { screenWidth: width, screenHeight: height } = blocks;
+  if (width === 0 || height === 0) {
+    width = Math.max(...images.map((image) => image.left + image.width));
+    height = Math.max(...images.map((image) => image.top + image.height));
+  }
+  validateLimits(width, height, limits);
+  if (images.length * width * height > MAXIMUM_ANIMATION_PIXEL_COUNT) {
+    fail2("animationTooLarge", { frameCount: images.length, width, height, maximumPixelCount: MAXIMUM_ANIMATION_PIXEL_COUNT });
+  }
+  const canvas = new Uint8Array(width * height * 4);
+  const frames = [];
+  let disposal = null;
+  for (const image of images) {
+    if (disposal?.saved) {
+      canvas.set(disposal.saved);
+    } else if (disposal?.clear) {
+      const { left, top, right, bottom } = disposal.clear;
+      for (let y = top; y < bottom; y++) {
+        canvas.fill(0, (y * width + left) * 4, (y * width + right) * 4);
+      }
+    }
+    const control = image.control ?? { disposal: 0, transparentIndex: -1, delayMilliseconds: 0 };
+    const saved = control.disposal === 3 ? canvas.slice() : null;
+    const { indices, count } = decodeLZW(image.data, image.minimumCodeSize, image.width * image.height);
+    const rows = rowOrder(image.height, image.interlaced), table = image.table;
+    for (let i = 0; i < count; i++) {
+      const index = indices[i];
+      if (index === control.transparentIndex) {
+        continue;
+      }
+      const x = image.left + i % image.width, y = image.top + rows[Math.floor(i / image.width)];
+      if (x >= width || y >= height) {
+        continue;
+      }
+      const color = table && index < table.length ? table[index] : 0, offset = (y * width + x) * 4;
+      canvas[offset] = color >> 16;
+      canvas[offset + 1] = color >> 8 & 255;
+      canvas[offset + 2] = color & 255;
+      canvas[offset + 3] = 255;
+    }
+    frames.push(Object.freeze({ rgba: canvas.slice(), delayMilliseconds: control.delayMilliseconds }));
+    disposal = control.disposal === 3 ? { saved } : control.disposal === 2 ? {
+      clear: {
+        left: Math.min(image.left, width),
+        top: Math.min(image.top, height),
+        right: Math.min(image.left + image.width, width),
+        bottom: Math.min(image.top + image.height, height)
+      }
+    } : null;
+  }
+  return Object.freeze({ width, height, frames: Object.freeze(frames), loopCount });
+}
+
+// src/internal/animation.js
+var storage2 = /* @__PURE__ */ new WeakMap();
+function gifFrameDuration(delayMilliseconds) {
+  return delayMilliseconds <= 10 ? 100 : delayMilliseconds;
+}
+var PreparedAnimation = class {
+  constructor(values) {
+    storage2.set(this, values);
+    importValueKinds.set(this, "animation");
+    Object.freeze(this);
+  }
+  // "c64" or "rgb", for every frame.
+  get kind() {
+    return storage2.get(this).kind;
+  }
+  get width() {
+    return storage2.get(this).width;
+  }
+  get height() {
+    return storage2.get(this).height;
+  }
+  // Each frame's picture, its delay as encoded, and the time it shows, in milliseconds.
+  get frames() {
+    return storage2.get(this).frames;
+  }
+  // How many times the animation plays: Infinity, or a count of at least one.
+  get iterations() {
+    return storage2.get(this).iterations;
+  }
+  // Whether C64 art's colors, across every frame, are C64 colors; null for pictures in their own colors.
+  get hasC64Colors() {
+    const { shared: shared2 } = storage2.get(this);
+    return shared2 && hasC64Colors(shared2);
+  }
+};
+function animationValues(animation) {
+  return storage2.get(animation);
+}
+function hasVisiblePixel(rgba) {
+  for (let offset = 3; offset < rgba.length; offset += 4) {
+    if (rgba[offset] !== 0) {
+      return true;
+    }
+  }
+  return false;
+}
+function prepareAnimation({ width, height, frames, loopCount }, { kind, limits, diagnosticColorLimit }) {
+  validateLimits(width, height, limits);
+  let shared2 = null;
+  if (kind !== "rgb") {
+    try {
+      const candidate = prepareSharedImports(
+        frames.map(({ rgba }) => ({ width, height, rgba })),
+        { limits, diagnosticColorLimit }
+      );
+      if (kind === "c64" || hasC64Colors(candidate)) {
+        shared2 = candidate;
+      }
+    } catch (error) {
+      if (kind === "c64" || !(error instanceof C64ImportError) || !["tooManyColors", "partiallyTransparentPixel"].includes(error.code)) {
+        throw error;
+      }
+    }
+  }
+  if (!shared2 && !frames.some(({ rgba }) => hasVisiblePixel(rgba))) {
+    throw new C64ImportError("preparation", "noVisiblePixels");
+  }
+  const pictures = shared2 ? shared2.pictures.map((prepared) => createPicture({ kind: "c64", width, height, prepared })) : frames.map(({ rgba }) => createPicture({ kind: "rgb", width, height, straight: rgba, premultiplied: rgba }));
+  return new PreparedAnimation({
+    kind: shared2 ? "c64" : "rgb",
+    width,
+    height,
+    shared: shared2,
+    sourceColors: shared2?.sourceColors ?? null,
+    frames: Object.freeze(
+      frames.map(
+        ({ delayMilliseconds }, i) => Object.freeze({
+          picture: pictures[i],
+          delayMilliseconds,
+          durationMilliseconds: gifFrameDuration(delayMilliseconds)
+        })
+      )
+    ),
+    // Without a loop count a GIF plays once; a count of zero loops forever, and any other repeats it that many times.
+    iterations: loopCount === null ? 1 : loopCount === 0 ? Infinity : loopCount + 1
+  });
+}
+function checkAbort2(signal) {
+  if (signal?.aborted) {
+    throw new C64ImportError("gifAdapter", "aborted");
+  }
+}
+function abortable(promise, signal) {
+  if (!signal) {
+    return promise;
+  }
+  let abort;
+  const aborted = new Promise((_, reject) => {
+    abort = () => reject(new C64ImportError("gifAdapter", "aborted"));
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) {
+      abort();
+    }
+  });
+  return Promise.race([promise, aborted]).finally(() => signal.removeEventListener("abort", abort));
+}
+async function readGIFBytes(input, signal, limits) {
+  checkAbort2(signal);
+  let bytes;
+  if (typeof Blob !== "undefined" && input instanceof Blob) {
+    const { width, height } = gifScreenSize(new Uint8Array(await abortable(input.slice(0, 10).arrayBuffer(), signal)));
+    if (width && height) {
+      validateLimits(width, height, limits);
+    }
+    bytes = new Uint8Array(await abortable(input.arrayBuffer(), signal));
+  } else if (input instanceof ArrayBuffer) {
+    bytes = new Uint8Array(input.slice(0));
+  } else if (input instanceof Uint8Array) {
+    bytes = new Uint8Array(input);
+  } else {
+    throw new C64ImportError("gifAdapter", "invalidGIFInput");
+  }
+  checkAbort2(signal);
+  return bytes;
+}
+async function prepareGIFAnimation(input, { kind, signal, limits, diagnosticColorLimit = 256 } = {}) {
+  if (kind !== void 0 && !PICTURE_KINDS.includes(kind)) {
+    throw new C64ImportError("preparation", "invalidPictureKind", { kind });
+  }
+  const bytes = await readGIFBytes(input, signal, limits);
+  const decoded = decodeGIF(bytes, { limits });
+  return prepareAnimation(decoded, { kind, limits, diagnosticColorLimit });
+}
+async function prepareImageFile(input, options = {}) {
+  let signature = input;
+  if (typeof Blob !== "undefined" && input instanceof Blob) {
+    signature = new Uint8Array(await input.slice(0, 6).arrayBuffer());
+  } else if (input instanceof ArrayBuffer) {
+    signature = new Uint8Array(input, 0, Math.min(6, input.byteLength));
+  }
+  return signature instanceof Uint8Array && isGIF(signature) ? prepareGIFAnimation(input, options) : preparePNGPicture(input, options);
 }
 
 // src/internal/controller.js
@@ -4085,20 +4576,74 @@ function rgbSource(picture, { mapping, limits }) {
     images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
     straight: Object.freeze({ width, height, rgba: straight }),
     frameKey: null,
-    displayFrames: {}
+    displayFrames: /* @__PURE__ */ new Map()
   };
+}
+function animationSource(animation, { mapping, limits }) {
+  const { width, height } = animation;
+  validateLimits(width, height, limits);
+  let targets = null;
+  if (animation.kind === "rgb") {
+    if (mapping !== void 0) {
+      throw controllerError("invalidMapping", { reason: "notC64Art" });
+    }
+  } else if (mapping !== void 0) {
+    const state = createPaletteMappingState({ sourceColors: animationValues(animation).sourceColors, mappings: mapping });
+    targets = new Map(state.mappings.map((m) => [colorKey(m.sourceColor), m.targetIndex]));
+  }
+  const frames = animation.frames.map(({ picture }) => {
+    if (picture.kind === "rgb") {
+      const { straight, premultiplied } = pictureValues(picture);
+      return {
+        values: {},
+        images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
+        straight: Object.freeze({ width, height, rgba: straight })
+      };
+    }
+    const prepared = picture.preparedImport;
+    const accepted = prepared.accept(
+      targets ? prepared.sourceColors.map((sourceColor) => ({ sourceColor, targetIndex: targets.get(colorKey(sourceColor)) })) : void 0
+    );
+    return { values: { intent: accepted }, images: { intent: accepted.indexedImage } };
+  });
+  const durations = animation.frames.map((frame) => frame.durationMilliseconds);
+  return {
+    kind: "animation",
+    pictureKind: animation.kind,
+    hasC64Colors: animation.hasC64Colors,
+    frames,
+    durations,
+    cycle: durations.reduce((sum, duration) => sum + duration, 0),
+    iterations: animation.iterations,
+    frameKey: null,
+    displayFrames: /* @__PURE__ */ new Map()
+  };
+}
+function shownAt(candidate, position) {
+  return candidate.kind === "animation" ? candidate.frames[position] : candidate;
+}
+var ANIMATION_CACHE_BYTES = 134217728;
+function displayFrameBytes(rendered) {
+  return 4 * (rendered.width * rendered.height + (rendered.device ? rendered.device.width * rendered.device.height : 0));
 }
 async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, signal) {
   let kind = importValueKinds.get(input);
   let accepted, related = false;
-  if (kind !== "picture" && kind !== "prepared" && kind !== "accepted" && kind !== "relatedAccepted" && kind !== "relatedPrepared") {
+  if (!["picture", "animation", "prepared", "accepted", "relatedAccepted", "relatedPrepared"].includes(kind)) {
     if (kind === "decoded" || input && typeof input === "object" && "rgba" in input) {
       input = withControllerError("invalidInput", () => preparePicture(input, { limits, diagnosticColorLimit }));
     } else if (typeof Blob !== "undefined" && input instanceof Blob || input instanceof Uint8Array || input instanceof ArrayBuffer) {
-      input = await preparePNGPicture(input, { signal, limits, diagnosticColorLimit });
+      input = await prepareImageFile(input, { signal, limits, diagnosticColorLimit });
     } else {
       throw controllerError("invalidInput");
     }
+    kind = importValueKinds.get(input);
+  }
+  if (kind === "animation") {
+    if (input.frames.length > 1) {
+      return animationSource(input, { mapping, limits });
+    }
+    input = input.frames[0].picture;
     kind = "picture";
   }
   if (kind === "picture") {
@@ -4135,7 +4680,7 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     values,
     images,
     frameKey: null,
-    displayFrames: {}
+    displayFrames: /* @__PURE__ */ new Map()
   };
 }
 function createDisplayController(options = {}) {
@@ -4193,13 +4738,15 @@ function createDisplayController(options = {}) {
   }
   const events = new EventTarget();
   let source = null, frame = null, accelerated = false, phase = "phaseA", disposed = false;
+  let frameIndex = 0, plays = 0, ended = false;
   let revision = 0, pending = null, animation = null, epoch = 0;
   const requireActive = () => {
     if (disposed) {
       throw controllerError("disposed");
     }
   };
-  const shouldAnimate = () => !disposed && source?.kind === "related" && mode === "display" && playing;
+  const shouldAnimate = () => !disposed && playing && (source?.kind === "related" && mode === "display" || source?.kind === "animation" && !ended);
+  const position = () => source?.kind === "animation" ? frameIndex : phase;
   const state = () => Object.freeze({
     hasImage: source !== null,
     sourceKind: source?.kind ?? null,
@@ -4216,6 +4763,9 @@ function createDisplayController(options = {}) {
     playing,
     phase: source?.kind === "related" && mode === "display" ? phase : null,
     phaseDurationMilliseconds,
+    frameIndex: source?.kind === "animation" ? frameIndex : null,
+    frameCount: source?.kind === "animation" ? source.frames.length : null,
+    ended: source?.kind === "animation" ? ended : null,
     loading: pending !== null,
     animating: animation !== null,
     accelerated,
@@ -4257,19 +4807,20 @@ function createDisplayController(options = {}) {
     validateDimensions2(geometry2.width, geometry2.height);
     return geometry2;
   }
-  function renderPixelMode(candidate, next) {
-    const image = candidate.images.intent;
+  function renderPixelMode(candidate, next, at) {
+    const shown = shownAt(candidate, at);
+    const image = shown.images.intent;
     const { width, height } = windowSize2(candidate, image, next);
     const drawing = activeRenderer(next.renderer, candidate.pictureKind);
     if (candidate.pictureKind === "rgb") {
       const adjust = drawing === "crt-geom-deluxe" ? colorAdjustment(crtGeomDeluxeSettings(next.settings)) : null;
-      return renderRGBPixels(candidate.straight, { width, height, adjust });
+      return renderRGBPixels(shown.straight, { width, height, adjust });
     }
     return renderPixels(image, {
       palette: displayPalette(next.settings, drawing),
       width,
       height,
-      transparentPixels: candidate.values.intent.transparentPixelMask
+      transparentPixels: shown.values.intent.transparentPixelMask
     });
   }
   function renderDisplayMode(candidate, image, next) {
@@ -4311,24 +4862,39 @@ function createDisplayController(options = {}) {
   function displayFrameKey(candidate, next) {
     return outputKey(candidate, { ...next, mode: "display" });
   }
-  function renderFrame(candidate, next, nextPhase) {
-    const key = candidate.kind === "related" && next.mode === "display" ? nextPhase : "intent";
+  function renderFrame(candidate, next, at) {
     if (next.mode === "pixels") {
-      return withControllerError("renderFailed", () => renderPixelMode(candidate, next));
+      return withControllerError("renderFailed", () => renderPixelMode(candidate, next, at));
     }
+    const key = candidate.kind === "still" ? "intent" : at;
     const frameKey = displayFrameKey(candidate, next);
-    if (candidate.frameKey === frameKey && candidate.displayFrames[key]) {
-      return candidate.displayFrames[key];
+    const cache = candidate.displayFrames;
+    if (candidate.frameKey === frameKey && cache.has(key)) {
+      const cached = cache.get(key);
+      cache.delete(key);
+      cache.set(key, cached);
+      return cached;
     }
-    const rendered = withControllerError(
-      "renderFailed",
-      () => renderDisplayMode(candidate, candidate.images[key], next)
-    );
+    const image = candidate.kind === "related" ? candidate.images[key] : shownAt(candidate, at).images.intent;
+    const rendered = withControllerError("renderFailed", () => renderDisplayMode(candidate, image, next));
     if (candidate.frameKey !== frameKey) {
       candidate.frameKey = frameKey;
-      candidate.displayFrames = {};
+      candidate.displayFrames = /* @__PURE__ */ new Map();
     }
-    candidate.displayFrames[key] = rendered;
+    candidate.displayFrames.set(key, rendered);
+    if (candidate.kind === "animation") {
+      let bytes = 0;
+      for (const cached of candidate.displayFrames.values()) {
+        bytes += displayFrameBytes(cached);
+      }
+      for (const [oldest, cached] of candidate.displayFrames) {
+        if (bytes <= ANIMATION_CACHE_BYTES || oldest === key) {
+          break;
+        }
+        candidate.displayFrames.delete(oldest);
+        bytes -= displayFrameBytes(cached);
+      }
+    }
     return rendered;
   }
   function commit(next) {
@@ -4348,25 +4914,71 @@ function createDisplayController(options = {}) {
     }
     frame = next;
   }
+  function advancePhases(timestamp) {
+    const elapsed = Math.max(0, timestamp - epoch), steps = Math.floor(elapsed / phaseDurationMilliseconds);
+    if (steps > 0) {
+      epoch += steps * phaseDurationMilliseconds;
+    }
+    if (steps % 2 === 1) {
+      const nextPhase = phase === "phaseA" ? "phaseB" : "phaseA";
+      const next = renderFrame(source, parameters(), nextPhase);
+      commit(next);
+      phase = nextPhase;
+      scheduleLoop();
+      emit("render", { reason: "phase" });
+    } else {
+      scheduleLoop();
+    }
+  }
+  function advanceFrames(timestamp) {
+    const { durations, cycle, iterations } = source;
+    const last = durations.length - 1;
+    let elapsed = Math.max(0, timestamp - epoch), index = frameIndex, completed = plays, finished = false;
+    if (elapsed >= cycle) {
+      const cycles = Math.min(Math.floor(elapsed / cycle), Math.max(0, iterations - 1 - completed));
+      elapsed -= cycles * cycle;
+      completed += cycles;
+    }
+    while (elapsed >= durations[index]) {
+      if (index === last && completed + 1 >= iterations) {
+        finished = true;
+        break;
+      }
+      elapsed -= durations[index];
+      index = index === last ? 0 : index + 1;
+      if (index === 0) {
+        completed++;
+      }
+    }
+    const changed = index !== frameIndex;
+    if (changed) {
+      commit(renderFrame(source, parameters(), index));
+    }
+    frameIndex = index;
+    plays = completed;
+    epoch = timestamp - elapsed;
+    if (finished) {
+      ended = true;
+    } else {
+      scheduleLoop();
+    }
+    if (changed) {
+      emit("render", { reason: "frame" });
+    }
+    if (finished) {
+      emit("statechange");
+    }
+  }
   function advancePlayback(timestamp) {
     animation = null;
     if (!shouldAnimate()) {
       return;
     }
     try {
-      const elapsed = Math.max(0, timestamp - epoch), steps = Math.floor(elapsed / phaseDurationMilliseconds);
-      if (steps > 0) {
-        epoch += steps * phaseDurationMilliseconds;
-      }
-      if (steps % 2 === 1) {
-        const nextPhase = phase === "phaseA" ? "phaseB" : "phaseA";
-        const next = renderFrame(source, parameters(), nextPhase);
-        commit(next);
-        phase = nextPhase;
-        scheduleLoop();
-        emit("render", { reason: "phase" });
+      if (source.kind === "animation") {
+        advanceFrames(timestamp);
       } else {
-        scheduleLoop();
+        advancePhases(timestamp);
       }
     } catch (error) {
       playing = false;
@@ -4400,11 +5012,14 @@ function createDisplayController(options = {}) {
       requireCurrentRequest(request);
       const candidate = await acceptSource(input, sourceParameters, request.abort.signal);
       requireCurrentRequest(request);
-      const next = renderFrame(candidate, parameters(), "phaseA");
+      const next = renderFrame(candidate, parameters(), candidate.kind === "animation" ? 0 : "phaseA");
       requireCurrentRequest(request);
       commit(next);
       source = candidate;
       phase = "phaseA";
+      frameIndex = 0;
+      plays = 0;
+      ended = false;
       pending = null;
       restartLoop();
       emit("render", { reason: "source" });
@@ -4440,7 +5055,7 @@ function createDisplayController(options = {}) {
     if (Object.keys(next).every((key) => key === "settings" ? sameValues(settings, next.settings) : next[key] === current[key])) {
       return canvas;
     }
-    const rendered = source && changesOutput(next) ? renderFrame(source, next, phase) : null;
+    const rendered = source && changesOutput(next) ? renderFrame(source, next, position()) : null;
     if (rendered) {
       withControllerError("renderFailed", () => commit(rendered));
     }
@@ -4509,7 +5124,17 @@ function createDisplayController(options = {}) {
   }
   function play() {
     requireActive();
-    if (!playing) {
+    if (source?.kind === "animation" && ended) {
+      const rendered = renderFrame(source, parameters(), 0);
+      withControllerError("renderFailed", () => commit(rendered));
+      frameIndex = 0;
+      plays = 0;
+      ended = false;
+      playing = true;
+      restartLoop();
+      emit("render", { reason: "frame" });
+      emit("statechange");
+    } else if (!playing) {
       playing = true;
       restartLoop();
       emit("statechange");
@@ -4522,6 +5147,32 @@ function createDisplayController(options = {}) {
       cancelLoop();
       emit("statechange");
     }
+  }
+  function setFrameIndex(value) {
+    requireActive();
+    if (source?.kind !== "animation") {
+      throw controllerError("noAnimation");
+    }
+    const frameCount = source.frames.length;
+    if (!Number.isSafeInteger(value) || value < 0 || value >= frameCount) {
+      throw controllerError("invalidFrameIndex", { frameIndex: value, frameCount });
+    }
+    if (value === frameIndex && !ended) {
+      return canvas;
+    }
+    const changed = value !== frameIndex;
+    if (changed) {
+      const rendered = renderFrame(source, parameters(), value);
+      withControllerError("renderFailed", () => commit(rendered));
+    }
+    frameIndex = value;
+    ended = false;
+    restartLoop();
+    if (changed) {
+      emit("render", { reason: "frame" });
+    }
+    emit("statechange");
+    return canvas;
   }
   function setPhaseDuration(value) {
     requireActive();
@@ -4563,17 +5214,19 @@ function createDisplayController(options = {}) {
       return frame ? { width: frame.width, height: frame.height } : null;
     },
     get sourceSize() {
-      const image = source?.images.intent;
+      const image = source && shownAt(source, position()).images.intent;
       return image ? { width: image.width, height: image.height } : null;
     },
     // The visible image's own color for each of the 16 indices it is drawn with, or null for an index it does not
-    // use; null without C64 art. A laced pair's phases and intent share one mapping, so they agree on each index.
+    // use; null without C64 art. A laced pair's phases and intent share one mapping, and so do an animation's frames,
+    // so they agree on each index; an animation's palette covers every frame.
     get sourcePalette() {
       if (!source || source.pictureKind !== "c64") {
         return null;
       }
       const palette = Array(16).fill(null);
-      for (const value of Object.values(source.values)) {
+      const values = source.kind === "animation" ? source.frames.map((shown) => shown.values.intent) : Object.values(source.values);
+      for (const value of values) {
         for (const { sourceColor, targetIndex } of value.acceptedMappings) {
           palette[targetIndex] ??= Uint8ClampedArray.of(sourceColor.r, sourceColor.g, sourceColor.b);
         }
@@ -4592,6 +5245,7 @@ function createDisplayController(options = {}) {
     setPixelAspect,
     play,
     pause,
+    setFrameIndex,
     setPhaseDuration,
     readback,
     dispose,
@@ -4624,6 +5278,8 @@ export {
   importValueKind,
   normalizeDisplaySettings,
   pixelAspectValue,
+  prepareGIFAnimation,
+  prepareImageFile,
   preparePNG,
   preparePNGPicture,
   preparePicture,

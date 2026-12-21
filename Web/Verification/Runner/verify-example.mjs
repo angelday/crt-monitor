@@ -15,6 +15,7 @@ const displaykit = resolve(process.env.CRTDISPLAYKIT_DIR ?? resolve(root, "../CR
 const output = resolve(process.argv[2] ?? "/tmp/crt-monitor-example");
 const stillImages = ["129117.png"];
 const phaseImages = ["vice-screen-2026080314334376.png", "vice-screen-2026080314331378.png"];
+const animatedImages = ["262146.gif"];
 const paletteImages = [
   {name: "myth.png", title: "Myth: History in the Making", width: 320, height: 200, palette: null},
   {name: "mayhem-in-monsterland.png", title: "Mayhem in Monsterland", width: 320, height: 200, palette: "iron-lord"},
@@ -32,7 +33,7 @@ const screenshots = [
   {id: "beast-title", name: "shadow-of-the-beast-title.png", pixelAspect: "amiga-pal", output: "2x"},
   {id: "beast-enemies", name: "shadow-of-the-beast-enemies.png", pixelAspect: "amiga-pal", output: "2x"}
 ];
-const images = [...stillImages, ...phaseImages, ...paletteImages.map(image => image.name), ...screenshots.map(image => image.name)];
+const images = [...stillImages, ...phaseImages, ...animatedImages, ...paletteImages.map(image => image.name), ...screenshots.map(image => image.name)];
 const swatches = paletteImages.flatMap(image => ["input", "normalized"].map(kind => `palettes/${image.name.slice(0, -4)}-${kind}.png`));
 const assets = [...images, ...swatches, "pan-images.js"];
 await mkdir(output, {recursive: true});
@@ -74,7 +75,7 @@ function serve(bundle, examples) {
       else if (path === "/crt-monitor/examples/" || path === "/crt-monitor/examples/index.html") file = resolve(examples, "index.html");
       else if (assets.some(name => path === "/crt-monitor/examples/" + name)) file = resolve(examples, path.slice("/crt-monitor/examples/".length));
       else throw Error("unavailable");
-      const type = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml"}[extname(file)];
+      const type = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".gif": "image/gif", ".svg": "image/svg+xml"}[extname(file)];
       response.writeHead(200, {"Content-Type": type, "Cache-Control": "no-store"});
       response.end(await readFile(file));
     } catch { response.writeHead(404); response.end("Not found"); }
@@ -121,7 +122,7 @@ try {
               });
             }));
             assert.deepEqual(inputs, [
-              ["129117.png"], phaseImages
+              ["129117.png"], phaseImages, animatedImages
             ]);
             // Compares an element CRT-Geom Deluxe draws a picture in its own colors with the CPU renderer: readback
             // exactly, and the canvas's device pixels exactly or, drawn with WebGL, within the tolerance.
@@ -168,7 +169,7 @@ try {
             }).map(element => element.id || element.src)), []);
             const paletteComparison = await page.evaluate(async images => {
               const api = await import("/Web/test/api.js");
-              const section = document.querySelectorAll("main > section")[2];
+              const section = document.querySelectorAll("main > section")[3];
               if (section.id !== "palette-comparison") throw Error("Palette comparison must follow the other C64 examples");
               const rows = [...section.querySelectorAll(".comparison-images")];
               if (rows.length !== images.length) throw Error("Expected one row per palette image");
@@ -366,13 +367,47 @@ try {
               return bounds.width <= 640 && Math.abs(bounds.width / bounds.height - canvas.width / canvas.height) < 0.01 && getComputedStyle(canvas).imageRendering === "pixelated";
             }), "Intent must display at 2x with crisp square pixels");
             assert.ok(await page.evaluate(() => document.querySelector("#laced").state.display.animating), "Laced playback must continue alongside intent");
-            assert.equal(await page.locator("section pre code").count(), 4);
+            // The animated GIF plays its frames through VICE, each exactly as VICE renders it on the CPU.
+            const animated = await page.evaluate(async name => {
+              const api = await import("/Web/test/api.js");
+              const element = document.querySelector("#animated"), display = element.state.display;
+              if (display.sourceKind !== "animation" || display.frameCount !== 12 || !display.animating || display.ended !== false) throw Error("The animated GIF must play");
+              const animation = await api.prepareGIFAnimation(await (await fetch(name)).blob(), {kind: "c64"});
+              const expected = index => api.renderVICE(animation.frames[index].picture.preparedImport.accept().indexedImage, {
+                settings: api.DEFAULT_VICE_SETTINGS, chipRevision: "vicii-normal", aspectCorrection: true, output: "2x",
+                deviceScale: devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1});
+              const observed = await new Promise((resolve, reject) => {
+                const observed = [];
+                const finish = error => {
+                  clearTimeout(timeout);
+                  element.removeEventListener("render", onRender);
+                  error ? reject(error) : resolve(observed);
+                };
+                const onRender = event => {
+                  if (event.detail.reason !== "frame") return;
+                  try {
+                    const canvas = element.canvas, index = event.detail.state.frameIndex;
+                    const actual = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, reference = expected(index);
+                    if (canvas.width !== reference.width || canvas.height !== reference.height) throw Error("Frame " + index + " dimensions differ");
+                    if (actual.some((value, i) => value !== reference.rgba[i])) throw Error("Frame " + index + " pixels differ from direct rendering");
+                    observed.push(index);
+                    if (observed.length === 2) finish();
+                  } catch (error) { finish(error); }
+                };
+                const timeout = setTimeout(() => finish(Error("The animated GIF did not advance two frames")), 5000);
+                element.addEventListener("render", onRender);
+              });
+              return {frameCount: animation.frames.length, durations: [...new Set(animation.frames.map(frame => frame.durationMilliseconds))], observed};
+            }, animatedImages[0]);
+            assert.deepEqual(animated.durations, [1000], "Every frame of the example shows for a second");
+            assert.equal((animated.observed[0] + 1) % animated.frameCount, animated.observed[1], "The animated GIF plays its frames in order");
+            assert.equal(await page.locator("section pre code").count(), 5);
             assert.deepEqual(await page.locator("main > section > h2").allTextContents(), [
-              "C64 artwork", "Interlaced C64 artwork", "C64 palette normalization", "Arcade and 16-bit artwork"
+              "C64 artwork", "Interlaced C64 artwork", "Animated C64 artwork", "C64 palette normalization", "Arcade and 16-bit artwork"
             ]);
             assert.ok(await page.locator("#laced").getAttribute("src-a"));
             assert.ok(await page.locator("#laced").getAttribute("src-b"));
-            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 3 && layouts.every(layout => {
+            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 4 && layouts.every(layout => {
               const images = layout.querySelector("crt-monitor").canvas.getBoundingClientRect();
               const code = layout.querySelector("pre").getBoundingClientRect();
               return (layout.classList.contains("code-first") ? code.bottom <= images.top : code.top >= images.bottom) && Math.abs(code.left - images.left) < 1;

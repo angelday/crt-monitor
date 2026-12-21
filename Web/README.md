@@ -1,6 +1,6 @@
 # CRT Monitor For The Web
 
-`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and attributes name the renderer, the colors, and the pixel aspect when you know what a picture is. The element supports still images, laced playback of C64 art, reconstructed pixels, picture controls, and an optional inspector. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
+`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and attributes name the renderer, the colors, and the pixel aspect when you know what a picture is. The element supports still images, animated GIFs, laced playback of C64 art, reconstructed pixels, picture controls, and an optional inspector. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
 
 `crt-monitor.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
 
@@ -42,7 +42,7 @@ Importing the module registers `<crt-monitor>` automatically. With the package i
 
 Relative image URLs resolve against the page's base URL. Images on another origin must allow access through CORS. The browser needs ES modules, custom elements, and Canvas 2D.
 
-[The example page](https://angelday.github.io/crt-monitor/examples/) shows still and laced C64 art, reconstructed intent, built-in artwork inspectors, palette comparison, and arcade and console screenshots. Its source and artwork live in `../docs/examples/` and use the website's generated component bundle. To preview, serve the repository root and open `http://127.0.0.1:8765/docs/examples/`:
+[The example page](https://angelday.github.io/crt-monitor/examples/) shows still, laced, and animated C64 art, reconstructed intent, built-in artwork inspectors, palette comparison, and arcade and console screenshots. Its source and artwork live in `../docs/examples/` and use the website's generated component bundle. To preview, serve the repository root and open `http://127.0.0.1:8765/docs/examples/`:
 
 ```sh
 python3 -m http.server 8765 --bind 127.0.0.1
@@ -55,7 +55,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 | `CRTMonitorElement` | The registered custom element class. It is `null` when imported without a browser DOM, such as during server rendering. |
 | `registerCRTMonitor()` | Registers the element and returns its class. Repeated calls reuse a compatible registration. Requires a browser. |
 
-There is no default export. A side-effect import, as in the quick start, is sufficient. The engine's rendering, mapping, PNG, and playback functions are CRTDisplayKit's; this module does not export them.
+There is no default export. A side-effect import, as in the quick start, is sufficient. The engine's rendering, mapping, PNG, GIF, and playback functions are CRTDisplayKit's; this module does not export them.
 
 ## Versions And Builds
 
@@ -74,10 +74,10 @@ Unbundled source, which only the element's own tests load, reports `"source"` as
 
 ## Images And Color Mapping
 
-Use `src` for a PNG URL, or assign a local `File`, `Blob`, `Uint8Array`, or `ArrayBuffer` containing PNG bytes to `image`:
+Use `src` for a PNG or GIF URL, or assign a local `File`, `Blob`, `Uint8Array`, or `ArrayBuffer` containing PNG or GIF bytes to `image`. The element tells them apart by their bytes, not their names or types:
 
 ```html
-<input id="file" type="file" accept="image/png">
+<input id="file" type="file" accept="image/png,image/gif">
 <crt-monitor id="picture"></crt-monitor>
 
 <script type="module">
@@ -163,11 +163,25 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 
 `output` selects the scale in both modes and defaults to `2x`. Pixel view uses nearest-neighbor sampling without blending colors. In this example, a 384x272 reconstruction produces a 720x544 canvas at the default `2x` and aspect correction. Set `aspect-correction="false"` for square pixels at 768x544.
 
+## Animated GIFs
+
+A GIF plays as an animation, with `src` or `image` like any picture:
+
+```html
+<crt-monitor src="./demo.gif"></crt-monitor>
+```
+
+Each frame shows for as long as the GIF says, except that a delay of 10 ms or less shows for 100 ms, as browsers show it. The animation repeats as often as the GIF asks: forever, a number of times, or, without a loop count, once, after which it holds its last frame until `play()` starts it again. Missed frames are skipped rather than queued. `pause()` and `showFrame(index)` step through the frames. A GIF with one frame is a still image.
+
+`input` reads the frames together. With `auto`, the animation is C64 art when the colors of all its frames together are at most sixteen C64 colors, and all of its frames then map to the C64's indices the same way, so a color never changes index, and the renderer and pixel aspect never change mid-animation. `input="c64"` maps the frames that way whatever their colors, and `input="rgb"` keeps every frame's own colors. The animation plays in both modes: Display mode shows each frame through the CRT, and Pixels mode its sharp pixels. `playing="false"` holds the current frame.
+
+The frames decode in the element, the same way in every browser, and their pixels must fit 33,554,432 pixels together, about 320 frames of a 384x272 screen.
+
 ## Attributes And Matching Properties
 
 | HTML attribute | JavaScript property | Values | Default |
 |---|---|---|---|
-| `src` | `src` | PNG URL | No source |
+| `src` | `src` | PNG or GIF URL | No source |
 | `src-a`, `src-b` | `srcA`, `srcB` | Laced phase PNG URLs; both required | No source |
 | `even-column-phase` | `evenColumnPhase` | `auto`, `phaseA`, `phaseB` | `auto` |
 | `alt` | `alt` | Accessible image label; empty marks it decorative | Canvas label: "C64 artwork", or "Artwork" for a picture in its own colors |
@@ -257,7 +271,7 @@ The attribute table above also defines settable properties. Additional propertie
 
 | Property | Description |
 |---|---|
-| `image` | Local PNG input or decoded RGBA data. Assigning it clears all source URL attributes; assign `null` to clear the image. |
+| `image` | Local PNG or GIF input or decoded RGBA data. Assigning it clears all source URL attributes; assign `null` to clear the image. |
 | `settings` | Frozen rendering settings. Assignment replaces all rendering settings, restoring omitted fields to defaults. |
 | `displayPalette` | Read-only snapshot of the 16 sRGB colors the drawing renderer draws C64 indices in for the current settings, in C64 index order: VICE's calibrated colors, or the canonical colors through CRT-Geom Deluxe's color settings. Before an image is drawn, it is the palette of the renderer that would draw C64 art. Each color is a `Uint8ClampedArray` of red, green, and blue. |
 | `sourcePalette` | Read-only snapshot of the visible image's own colors in C64 index order: for each of the 16 indices, the source color drawn with it as a `Uint8ClampedArray` of red, green, and blue, or `null` where the image does not use the index. `null` before an image is drawn and for a picture in its own colors. |
@@ -280,13 +294,13 @@ picture.settings = {}; // Reset every rendering setting to its default.
 
 `displayPalette` is available before an image loads. It returns the colors used by Pixels mode for the current settings, including while CRT effects are active. Each read returns independent RGB values.
 
-`sourcePalette` describes the image on screen: the colors in the PNG and the index each was mapped to, which is the color `displayPalette` draws it with. A palette the import recognizes keeps its indices; other colors are matched to distinct indices by perceptual distance. The two phases of a laced pair and their reconstructed intent share one mapping, so the pair has one source palette. It changes only when another image is drawn, never with the settings, and each read returns independent RGB values.
+`sourcePalette` describes the image on screen: the colors in the image and the index each was mapped to, which is the color `displayPalette` draws it with. A palette the import recognizes keeps its indices; other colors are matched to distinct indices by perceptual distance. The two phases of a laced pair and their reconstructed intent share one mapping, so the pair has one source palette, and so do an animated GIF's frames, whose source palette covers every frame. It changes only when another image is drawn, never with the settings, and each read returns independent RGB values.
 
 Setting a nonempty `src` clears the phase URLs. Setting a nonempty phase URL clears `src`. Assigning the same URL attributes again does not reload them. Replacing an image cancels the previous pending load; the last successful image remains visible during loading and after a failed replacement.
 
 Assign a source before awaiting its `ready` promise. Without a source, the initial promise waits. A newer source rejects an unfinished previous attempt with `component/superseded`; removal uses `component/disconnected`, and clearing the source uses `component/noSource`. Control errors are reported separately and do not replace source readiness.
 
-`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `pictureKind` (`c64` for C64 art, `rgb` for a picture in its own colors, or `null`), `hasC64Colors` (whether C64 art's own colors are C64 colors, or `null` for a picture in its own colors), `renderer` (the choice), `activeRenderer` (`vice`, `crt-geom-deluxe`, or `null` without an image), `pixelAspect` (the choice), `activePixelAspect` (the preset or number the picture is drawn at, or `null` without an image), `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, `accelerated` (whether the visible frame was drawn with WebGL), and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
+`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, `animation`, or `null`), `pictureKind` (`c64` for C64 art, `rgb` for a picture in its own colors, or `null`), `hasC64Colors` (whether C64 art's own colors are C64 colors, or `null` for a picture in its own colors), `renderer` (the choice), `activeRenderer` (`vice`, `crt-geom-deluxe`, or `null` without an image), `pixelAspect` (the choice), `activePixelAspect` (the preset or number the picture is drawn at, or `null` without an image), `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `frameIndex`, `frameCount`, and `ended` (an animated GIF's current frame, its number of frames, and whether it has played as often as it asks, or `null` for any other source), `loading`, `animating`, `accelerated` (whether the visible frame was drawn with WebGL), and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
 
 The canonical identity palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
 
@@ -294,15 +308,16 @@ The canonical identity palette is frozen to VICE 3.10's CRT-off 8565 colors at i
 
 | Method | Result |
 |---|---|
-| `play()` | Enables laced playback in Display mode. |
-| `pause()` | Pauses on the current phase. |
+| `play()` | Enables laced playback in Display mode and GIF playback in both modes, and starts a GIF that has ended again from its first frame. |
+| `pause()` | Pauses on the current phase or frame. |
+| `showFrame(index)` | Shows a GIF's frame, from `0` to `state.display.frameCount - 1`. When playing, playback continues from it, so a GIF that has ended plays on to its last frame again; call `pause()` first to step through frames. Throws `controller/noAnimation` without an animated GIF and `controller/invalidFrameIndex` for an index outside it. |
 | `readback()` | Returns an owned `{width, height, rgba}` snapshot; `rgba` is a `Uint8ClampedArray`. |
 
-`readback()` requires a connected element with a loaded image. Await `ready` first. For a laced pair in Display mode, it captures the current phase; in Pixels mode, the reconstructed intent.
+`readback()` requires a connected element with a loaded image. Await `ready` first. For a laced pair in Display mode, it captures the current phase; in Pixels mode, the reconstructed intent. For an animated GIF, it captures the current frame.
 
 Readback includes the selected scale, aspect correction, and palette adjustments in both modes, at one pixel per CSS pixel whatever the display's density. Display mode also includes spatial CRT effects.
 
-Switching to Pixels mode pauses animation while retaining the play preference. Returning to Display resumes if `playing` is true. Removing the component aborts loading and releases playback resources. Reinsertion retains its parameters and source, reusing prepared data where possible; laced pairs restart at phase A. No manual disposal call is needed.
+Switching to Pixels mode pauses a laced pair while retaining the play preference. Returning to Display resumes if `playing` is true. An animated GIF plays in both modes. Removing the component aborts loading and releases playback resources. Reinsertion retains its parameters and source, reusing prepared data where possible; laced pairs restart at phase A and animated GIFs at their first frame. No manual disposal call is needed.
 
 ## Events And Errors
 
@@ -310,7 +325,7 @@ Switching to Pixels mode pauses animation while retaining the play preference. R
 |---|---|
 | `loading` | `{status}` when an image load starts. |
 | `ready` | `{status, canvas, state}` after the current source renders successfully. |
-| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, `phase`, or `devicePixelRatio`. |
+| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, `phase`, `frame`, or `devicePixelRatio`. |
 | `error` | `{status, error}` for loading, control, or playback failures. |
 
 All events bubble across shadow boundaries. The `state` in ready/render events is the display snapshot described above. A `render` event can occur while loading; use `ready` or the `ready` event to detect successful source completion.
@@ -323,7 +338,7 @@ picture.addEventListener("error", event => {
 });
 ```
 
-Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, `component/phasesRequireC64Input`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG decoding and import retain their own domains.
+Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, `component/phasesRequireC64Input`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG and GIF decoding and import retain their own domains, such as `gifAdapter/invalidGIF` for a file that is not a GIF.
 
 ## Styling And Accessibility
 
@@ -353,7 +368,7 @@ Add the `inspector` attribute to make the artwork a button once its first source
 
 The panel starts closed. Click the artwork or activate it with the keyboard to open or close it. Escape and the floating panel's close button also dismiss it. The panel floats beside the artwork at 48rem by 32rem or larger. The floating panel fades out when less than 50% of the artwork is visible and returns once at least 50% is visible. Drag it by its background or use arrow keys on the filename row. Double-click the filename or press Home there to restore its position. In a smaller window it opens below the artwork, after any content supplied with `slot="caption"`. Opening the inspector on another display closes the previous one in that document. Each display retains its own settings.
 
-The inspector shows the filename on one line above the input, **C64** or **RGB**, the source dimensions, rendered dimensions in CSS pixels, aspect, and, for C64 art, the drawing renderer's palette, with unused colors crossed out. The aspect's tooltip names the pixel shape. It adjusts the drawing renderer's brightness, contrast, saturation, and CRT mode through the same properties available to scripts, in that renderer's units and ranges. **Reset** restores the drawing renderer's three color values from when the inspector was enabled. For laced artwork with reduced motion requested, the panel disables switching to CRT mode. The `artwork` and `inspector` shadow parts are available for styling.
+The inspector shows the filename on one line above the input, **C64** or **RGB**, the source dimensions, rendered dimensions in CSS pixels, aspect, and, for C64 art, the drawing renderer's palette, with unused colors crossed out. The aspect's tooltip names the pixel shape. For an animated GIF, it plays or pauses the animation, pauses and steps a frame back or forward, wrapping around at either end, and shows the frame number and count. It adjusts the drawing renderer's brightness, contrast, saturation, and CRT mode through the same properties available to scripts, in that renderer's units and ranges. **Reset** restores the drawing renderer's three color values from when the inspector was enabled. For laced artwork with reduced motion requested, the panel disables switching to CRT mode. The `artwork` and `inspector` shadow parts are available for styling.
 
 A page with an Original view can supply an `<img slot="original">` and enable it with the `original-view` attribute. The image takes the place of the CRT canvas inside the same button. The inspector then shows the source palette and image details. The caller supplies and loads the PNG, chooses when to switch views, and controls playback with `pause()` and `play()`.
 

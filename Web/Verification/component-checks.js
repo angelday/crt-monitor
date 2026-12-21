@@ -730,6 +730,60 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       palette:api.createVICEPalette(api.viceResourceSettings(viceDefaults,"vicii-normal")),
       ...api.viceOutputDimensions("2x",declarativePair.intent.indexedImage,true),
       transparentPixels:declarativePair.intent.transparentPixelMask}),"VICE reconstructs laced intent with VICE's palette at VICE's window size");
+    // An animated GIF plays through the element: GIF bytes, play after a GIF without a loop count ends, and RGB input.
+    const {gif:writeGIF}=await import("/CRTDisplayKit/JavaScript/test/gif-writer.js");
+    const canonicalColors=api.CANONICAL_PALETTE.map(({r,g,b})=>(r<<16)|(g<<8)|b);
+    const animatedBytes=writeGIF({width:7,height:5,palette:canonicalColors,frames:[0,3].map(offset=>({width:7,height:5,indices:Array.from({length:35},(_,i)=>(i*7+offset)%16),delay:2}))});
+    const animatedFrames=(await api.prepareGIFAnimation(animatedBytes)).frames.map(frame=>frame.picture.preparedImport.accept());
+    const movie=create({playing:"false"}),frameRenders=[];movie.addEventListener("render",event=>{if(event.detail.reason==="frame")frameRenders.push(event.detail.state.frameIndex);});
+    movie.image=animatedBytes;await movie.ready;
+    check(movie.state.display.sourceKind==="animation"&&movie.state.display.frameCount===2&&movie.state.display.frameIndex===0&&!movie.state.display.animating&&movie.state.display.pictureKind==="c64",
+      "a paused element holds a GIF's first frame");
+    expectFrame(movie,expected(animatedFrames[0]),"a GIF's first frame");
+    const ended=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("The GIF did not play to its end")),3000);
+      const poll=()=>movie.state.display.ended?(clearTimeout(timer),resolve()):setTimeout(poll,10);poll();});
+    movie.play();await ended;
+    check(movie.state.display.frameIndex===1&&movie.playing&&!movie.state.display.animating&&frameRenders.includes(1),"a GIF without a loop count plays once and ends on its last frame");
+    expectFrame(movie,expected(animatedFrames[1]),"an ended GIF holds its last frame");
+    movie.play();check(movie.state.display.frameIndex===0&&movie.state.display.ended===false&&movie.state.display.animating,"play starts an ended GIF again");
+    movie.pause();movie.input="rgb";await movie.ready;
+    check(movie.state.display.sourceKind==="animation"&&movie.state.display.pictureKind==="rgb"&&movie.state.display.hasC64Colors===null,"RGB input reads a GIF's frames in their own colors");
+    movie.remove();
+    // The inspector's GIF controls: play or pause, a frame back or forward with wrapping, and the shown frame, kept current
+    // as frames advance and when a GIF ends.
+    {
+      const threeFrames=writeGIF({width:7,height:5,palette:canonicalColors,frames:[0,3,6].map(offset=>({width:7,height:5,indices:Array.from({length:35},(_,i)=>(i*7+offset)%16),delay:20}))});
+      const threeAccepted=(await api.prepareGIFAnimation(threeFrames)).frames.map(frame=>frame.picture.preparedImport.accept());
+      const inspected=create({inspector:""});inspected.image=threeFrames;await inspected.ready;
+      trigger(inspected).click();
+      const controls=panel(inspected),playback=controls.querySelector(".inspector-playback"),playButton=controls.querySelector("#inspector-play"),
+        previous=controls.querySelector("#inspector-previous-frame"),next=controls.querySelector("#inspector-next-frame"),frameLabel=controls.querySelector("#inspector-frame");
+      check(!playback.hidden&&getComputedStyle(playback).display==="flex"&&playButton.getAttribute("aria-label")==="Pause"&&frameLabel.textContent==="1 / 3"&&
+        previous.getAttribute("aria-label")==="Previous frame"&&next.getAttribute("aria-label")==="Next frame","the inspector shows a playing GIF's controls and frame");
+      playButton.click();
+      check(!inspected.playing&&!inspected.state.display.animating&&playButton.getAttribute("aria-label")==="Play"&&playButton.title==="Play","Pause pauses the GIF and offers Play");
+      next.click();
+      check(inspected.state.display.frameIndex===1&&frameLabel.textContent==="2 / 3"&&frameLabel.title==="Frame 2 of 3","the next-frame button steps forward");
+      expectFrame(inspected,expected(threeAccepted[1]),"a stepped frame draws");
+      previous.click();previous.click();
+      check(inspected.state.display.frameIndex===2&&frameLabel.textContent==="3 / 3","the previous-frame button steps back and wraps to the last frame");
+      next.click();check(inspected.state.display.frameIndex===0&&frameLabel.textContent==="1 / 3","the next-frame button wraps to the first frame");
+      inspected.showFrame(2);check(frameLabel.textContent==="3 / 3"&&!inspected.state.display.animating,"the inspector follows a frame shown by script");
+      inspected.showFrame(0);playButton.click();
+      check(inspected.playing&&inspected.state.display.animating&&playButton.getAttribute("aria-label")==="Pause","Play resumes the GIF");
+      const finished=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("The inspected GIF did not play to its end")),3000);
+        const poll=()=>inspected.state.display.ended?(clearTimeout(timer),resolve()):setTimeout(poll,10);poll();});
+      await finished;
+      check(frameLabel.textContent==="3 / 3"&&playButton.getAttribute("aria-label")==="Play","the inspector follows playback to a GIF's end and offers Play");
+      playButton.click();
+      check(inspected.state.display.frameIndex===0&&inspected.state.display.animating&&frameLabel.textContent==="1 / 3"&&playButton.getAttribute("aria-label")==="Pause","Play starts an ended GIF again from the inspector");
+      next.click();check(!inspected.playing&&inspected.state.display.frameIndex===1&&playButton.getAttribute("aria-label")==="Play","stepping pauses a playing GIF");
+      await reject(Promise.resolve().then(()=>inspected.showFrame(3)),"controller","invalidFrameIndex","showFrame rejects a frame outside the GIF");
+      inspected.image=raw();await inspected.ready;trigger(inspected).click();
+      check(playback.hidden&&getComputedStyle(playback).display==="none","a still image has no playback controls");
+      await reject(Promise.resolve().then(()=>inspected.showFrame(0)),"controller","noAnimation","showFrame needs an animated GIF");
+      inspected.remove();
+    }
     const independent=create();independent.image=raw();await independent.ready;e.settings={viceBrightness:10};
     expectFrame(independent,expected(accepted(raw())),"independent elements retain separate settings");
     independent.src=null;await reject(independent.ready,"component","noSource","clearing image selection readiness");

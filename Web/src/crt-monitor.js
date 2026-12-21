@@ -10,7 +10,7 @@ import {
   C64ImportError,
   preparePNG,
   preparePicture,
-  preparePNGPicture,
+  prepareImageFile,
   importValueKind,
   validateLimits,
   version as crtDisplayKitVersion,
@@ -218,6 +218,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       deviceScale: this.#deviceScale(),
     });
     this.#controller.addEventListener("render", this.#onRender);
+    this.#controller.addEventListener("statechange", this.#onDisplayStateChange);
     this.#controller.addEventListener("error", this.#onPlaybackError);
   }
 
@@ -279,6 +280,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#sourceAbort = null;
     if (this.#controller) {
       this.#controller.removeEventListener("render", this.#onRender);
+      this.#controller.removeEventListener("statechange", this.#onDisplayStateChange);
       this.#controller.removeEventListener("error", this.#onPlaybackError);
       this.#controller.dispose();
       this.#controller = null;
@@ -297,12 +299,18 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#canvas.hidden = false;
     this.#updateIntrinsicSize();
     if (event.detail.reason === "source") this.#updateAccessibleLabel();
-    if (event.detail.reason !== "phase") this.#inspector?.update();
+    if (event.detail.reason === "frame") this.#inspector?.updatePlayback();
+    else if (event.detail.reason !== "phase") this.#inspector?.update();
     this.#emitEvent("render", {
       reason: event.detail.reason,
       canvas: this.#canvas,
       state: componentDisplayState(event.detail.state),
     });
+  };
+
+  // Playing, pausing, and an animation ending change the inspector's playback controls without a render.
+  #onDisplayStateChange = () => {
+    if (this.#connected) this.#inspector?.updatePlayback();
   };
 
   #onPlaybackError = (event) => {
@@ -439,7 +447,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
     if (phaseURLs) {
       const [phaseA, phaseB] = await Promise.all(
-        phaseURLs.map(async (url) => preparePNG(await this.#fetchPNG(url, signal), { signal })),
+        phaseURLs.map(async (url) => preparePNG(await this.#fetchImage(url, signal), { signal })),
       );
       const role =
         source.role === "auto"
@@ -458,11 +466,11 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       return { source, prepared, url, pictureKind };
     }
     if (url !== null) {
-      input = await this.#fetchPNG(url, signal);
+      input = await this.#fetchImage(url, signal);
     }
     const kind = importValueKind(input);
     let prepared;
-    if (["picture", "prepared", "accepted", "relatedPrepared", "relatedAccepted"].includes(kind)) {
+    if (["picture", "animation", "prepared", "accepted", "relatedPrepared", "relatedAccepted"].includes(kind)) {
       prepared = input;
     } else if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
       prepared = preparePicture(input, { kind: pictureKind });
@@ -471,14 +479,15 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       input instanceof Uint8Array ||
       input instanceof ArrayBuffer
     ) {
-      prepared = await preparePNGPicture(input, { kind: pictureKind, signal });
+      // A PNG is a picture and a GIF an animation, recognized by their bytes rather than their names.
+      prepared = await prepareImageFile(input, { kind: pictureKind, signal });
     } else {
       throw componentError("invalidInput");
     }
     return { source, prepared, url, pictureKind };
   }
 
-  async #fetchPNG(url, signal) {
+  async #fetchImage(url, signal) {
     let response;
     try {
       response = await this.ownerDocument.defaultView.fetch(url, { signal });
@@ -858,6 +867,11 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 
   pause() {
     this.playing = false;
+  }
+
+  // Shows an animation's frame; playback, when playing, continues from it.
+  showFrame(index) {
+    this.#requireController().setFrameIndex(index);
   }
 
   readback() {

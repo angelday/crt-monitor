@@ -57,7 +57,7 @@ function serverFor(library) {
         body=await readFile(resolve(library,library===web?"src/crt-monitor.js":"dist/crt-monitor.js"));type="text/javascript";
       } else if(path.startsWith("/Web/src/internal/") || path === "/Web/vendor/crtdisplaykit.js" || path === "/Web/test/api.js") {
         body=await readFile(resolve(root,path.slice(1)));type="text/javascript";
-      } else if(path.startsWith("/CRTDisplayKit/JavaScript/src/internal/") || path === "/CRTDisplayKit/JavaScript/test/api.js") {
+      } else if(path.startsWith("/CRTDisplayKit/JavaScript/src/internal/") || ["/CRTDisplayKit/JavaScript/test/api.js","/CRTDisplayKit/JavaScript/test/gif-writer.js"].includes(path)) {
         body=await readFile(resolve(displaykit,path.slice("/CRTDisplayKit/".length)));type="text/javascript";
       } else if(["/Web/Verification/component.html","/Web/Verification/component-checks.js"].includes(path)) {
         body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":"text/javascript";

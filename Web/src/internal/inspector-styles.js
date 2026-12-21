@@ -116,6 +116,41 @@ export const INSPECTOR_STYLES = `
     font-variant-numeric: tabular-nums;
 }
 
+.inspector-playback {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.inspector-playback button {
+    display: grid;
+    appearance: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: #3a3a3a;
+    color: inherit;
+}
+
+.inspector-playback button:hover {
+    background: #474747;
+}
+
+.inspector-playback svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.inspector-frame {
+    margin-inline-start: auto;
+    color: #d4d4d4;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .inspector-controls {
     display: grid;
     gap: 0.375rem;
@@ -189,7 +224,7 @@ export const INSPECTOR_STYLES = `
     display: none;
 }
 
-.inspector[data-view="original"] :is(.inspector-controls, .inspector-buttons) {
+.inspector[data-view="original"] :is(.inspector-playback, .inspector-controls, .inspector-buttons) {
     display: none;
 }
 
@@ -266,7 +301,7 @@ export const INSPECTOR_STYLES = `
         cursor: grabbing;
     }
 
-    .inspector :is(.inspector-buttons button, label) {
+    .inspector :is(.inspector-buttons button, .inspector-playback button, label) {
         cursor: pointer;
     }
 

@@ -45,6 +45,19 @@ const PIXEL_ASPECT_NAMES = Object.freeze({
   vga: "VGA",
 });
 
+// The playback controls' icons, drawn in a 16-point square.
+const PLAYBACK_ICONS = Object.freeze({
+  play: "M4.5 3.5v9L12 8z",
+  pause: "M4.5 3.5H7v9H4.5zM9 3.5h2.5v9H9z",
+  previous: "M4 3.5h1.75v9H4zM12.5 3.5v9L6.5 8z",
+  next: "M10.25 3.5H12v9h-1.75zM3.5 3.5v9L9.5 8z",
+});
+
+const playbackButton = (id, label, icon) => `
+    <button type="button" id="${id}" aria-label="${label}" title="${label}">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${PLAYBACK_ICONS[icon]}" fill="currentColor"/></svg>
+    </button>`;
+
 const controlMarkup = ([icon, name]) => `
   <div class="inspector-control">
     <label for="${icon}">${CALIBRATION_ICONS[icon]} ${name}</label>
@@ -67,6 +80,13 @@ const PANEL_MARKUP = `
     <div id="inspector-original-row"><dt>Original</dt><dd id="inspector-original"></dd></div>
     <div><dt>Rendered</dt><dd id="inspector-rendered"></dd></div>
   </dl>
+  <div class="inspector-playback" hidden>${[
+    playbackButton("inspector-previous-frame", "Previous frame", "previous"),
+    playbackButton("inspector-play", "Pause", "pause"),
+    playbackButton("inspector-next-frame", "Next frame", "next"),
+  ].join("")}
+    <span class="inspector-frame" id="inspector-frame"></span>
+  </div>
   <section class="palette" aria-labelledby="inspector-palette-heading">
     <h2 id="inspector-palette-heading"><span>Palette</span><span id="inspector-palette-kind"></span></h2>
     <ul class="palette-colors" role="list"></ul>
@@ -144,6 +164,10 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
   const renderedLabel = find("inspector-rendered");
   const paletteKind = find("inspector-palette-kind");
   const paletteSection = panel.querySelector(".palette");
+  const playback = panel.querySelector(".inspector-playback");
+  const playButton = find("inspector-play");
+  const playIcon = playButton.querySelector("path");
+  const frameLabel = find("inspector-frame");
   const sliders = [...panel.querySelectorAll(".inspector-control")].map((row, index) => ({
     key: CONTROLS[index][0], input: row.querySelector("input"), output: row.querySelector("output"),
   }));
@@ -237,7 +261,37 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
       input.setAttribute("aria-valuetext", kind.text(value));
       output.textContent = kind.text(value);
     }
+    updatePlayback();
     place();
+  }
+
+  // An animation's controls: play or pause, a frame back or forward, and the shown frame. Called on every frame, so it
+  // touches only what changed.
+  function updatePlayback() {
+    if (!open) return;
+    const display = picture.state.display;
+    const animated = display?.sourceKind === "animation";
+    if (playback.hidden === animated) playback.hidden = !animated;
+    if (!animated) return;
+    const action = display.playing && !display.ended ? "Pause" : "Play";
+    if (playButton.title !== action) {
+      playButton.title = action;
+      playButton.setAttribute("aria-label", action);
+      playIcon.setAttribute("d", PLAYBACK_ICONS[action.toLowerCase()]);
+    }
+    const shownFrame = `${display.frameIndex + 1} / ${display.frameCount}`;
+    if (frameLabel.textContent !== shownFrame) {
+      frameLabel.textContent = shownFrame;
+      frameLabel.title = `Frame ${display.frameIndex + 1} of ${display.frameCount}`;
+    }
+  }
+
+  // Steps a paused animation a frame back or forward, wrapping around its ends.
+  function step(offset) {
+    const display = picture.state.display;
+    if (display?.sourceKind !== "animation") return;
+    picture.pause();
+    picture.showFrame((display.frameIndex + offset + display.frameCount) % display.frameCount);
   }
 
   function place() {
@@ -407,6 +461,13 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
     picture.settings = settings;
     update();
   });
+  playButton.addEventListener("click", () => {
+    const display = picture.state.display;
+    if (display?.playing && !display.ended) picture.pause();
+    else picture.play();
+  });
+  find("inspector-previous-frame").addEventListener("click", () => step(-1));
+  find("inspector-next-frame").addEventListener("click", () => step(1));
   crt.addEventListener("click", () => {
     picture.mode = picture.mode === "pixels" ? "display" : "pixels";
     update();
@@ -449,6 +510,7 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
   update();
   return {
     update,
+    updatePlayback,
     disconnect() {
       hide(true, false);
       listeners.abort();
