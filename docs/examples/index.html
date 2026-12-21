@@ -205,7 +205,7 @@
 
     <h2>How to use</h2>
     <p>Just load <code>crt-monitor.js</code> from the project's website as shown below, and add a
-      <code>&lt;crt-monitor&gt;</code> element pointing to a PNG image. The component picks a CRT effect
+      <code>&lt;crt-monitor&gt;</code> element pointing to a PNG or GIF image. The component picks a CRT effect
       to suit the image, or you can choose one by setting <code>renderer</code> to <code>vice</code> or
       <code>crt-geom-deluxe</code>. The <a
         href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute, property, and
@@ -216,6 +216,7 @@
       <ul>
         <li><a href="#c64-artwork">C64 artwork</a></li>
         <li><a href="#interlaced-artwork">Interlaced C64 artwork</a></li>
+        <li><a href="#animated-artwork">Animated C64 artwork</a></li>
         <li><a href="#palette-comparison">C64 palette normalization</a></li>
         <li><a href="#screenshots">Arcade and 16-bit artwork</a></li>
       </ul>
@@ -302,6 +303,31 @@
   inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="animated-artwork">
+      <h2>Animated C64 artwork</h2>
+      <p>CRT Monitor plays animated GIFs. It reads the frames together, so when their colors look like the C64's, every
+        frame maps to the C64's palette the same way and the whole animation plays through VICE. Each frame shows for as
+        long as the GIF says and the animation repeats as often as the GIF asks, as the browser shows the GIF itself.
+        Set <code>playing="false"</code> to hold the current frame, or <code>mode="pixels"</code> to play the frames
+        without the CRT effect.</p>
+      <section>
+        <h3>RGB input</h3>
+        <img src="262146.gif" width="384" height="272" alt="Animated C64 demo screens, starting with the Elysium logo">
+      </section>
+      <section>
+        <div class="example-layout code-first">
+          <div class="example-code">
+            <pre><code>&lt;crt-monitor src="262146.gif" renderer="vice" input="c64" inspector&gt;&lt;/crt-monitor&gt;
+&lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
+          </div>
+          <h3>Output</h3>
+          <div class="example-images">
+            <crt-monitor id="animated" src="262146.gif" renderer="vice" input="c64" inspector></crt-monitor>
           </div>
         </div>
       </section>
