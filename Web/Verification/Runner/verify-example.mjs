@@ -22,7 +22,7 @@ const paletteImages = [
   {name: "hawkeye.png", title: "Hawkeye", width: 320, height: 200, palette: "hawkeye"},
   {name: "deadlock.png", title: "Deadlock", width: 320, height: 200, palette: null}
 ];
-// Pictures in their own colors, which CRT-Geom Deluxe draws, by element.
+// Pictures in their own colors, which the page draws with CRT-Geom Deluxe, by element.
 const screenshots = [
   {id: "metal-slug-title", name: "metal-slug-title.png", pixelAspect: "neo-geo", output: "2x"},
   {id: "metal-slug-tank", name: "metal-slug-tank.png", pixelAspect: "neo-geo", output: "2x"},
@@ -133,7 +133,7 @@ try {
                 const settings = api.controllerSettings(element.settings), display = element.state.display;
                 const pixelAspect = api.pixelAspectValue(element.pixelAspect);
                 const deviceScale = devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1;
-                if (display.pictureKind !== "rgb" || display.activeRenderer !== "crt-geom-deluxe") throw Error(name + " must be a picture in its own colors drawn with CRT-Geom Deluxe");
+                if (display.pictureKind !== "rgb" || display.renderer !== "crt-geom-deluxe") throw Error(name + " must be a picture in its own colors drawn with CRT-Geom Deluxe");
                 const values = api.crtGeomDeluxeSettings(settings);
                 const {width, height} = api.outputGeometry(element.output, picture, element.aspectCorrection, pixelAspect);
                 const expected = api.renderCRTGeomDeluxe(picture, values, width, height);
@@ -145,7 +145,7 @@ try {
                 if (canvas.width !== device.width || canvas.height !== device.height) throw Error(name + " canvas dimensions");
                 const difference = api.crtGeomDeluxeDifference(device.rgba, canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data);
                 if (!device.within(difference)) throw Error(name + " canvas differs from the CPU renderer: " + JSON.stringify(difference));
-                return {name, renderer: display.activeRenderer, width: actual.width, height: actual.height, sha256: await sha256(actual.rgba)};
+                return {name, renderer: display.renderer, width: actual.width, height: actual.height, sha256: await sha256(actual.rgba)};
               };
             });
             const ownColors = await page.evaluate(async screenshots => {
@@ -153,13 +153,19 @@ try {
               for (const {id, name, pixelAspect, output} of screenshots) {
                 const element = document.querySelector("#" + id);
                 await element.ready;
-                if (element.pixelAspect !== pixelAspect || element.output !== output || element.state.display.activeRenderer !== "crt-geom-deluxe") throw Error(id + " must draw with CRT-Geom Deluxe at its output and pixel aspect");
+                if (element.pixelAspect !== pixelAspect || element.output !== output || element.renderer !== "crt-geom-deluxe") throw Error(id + " must draw with CRT-Geom Deluxe at its output and pixel aspect");
                 frames.push(await window.expectOwnColors(element, name));
               }
               return frames;
             }, screenshots);
             assert.deepEqual(ownColors.map(frame => [frame.width, frame.height]), [[655, 448], [655, 448], [655, 448], [586, 448], [586, 448], [666, 400], [666, 400]],
               "Neo Geo, SNES, and PAL Amiga screenshots must retain their corrected 2x render dimensions");
+            // Every example names its renderer, and its C64 input where the source is one still image.
+            assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("crt-monitor")].filter(element => {
+              const {pictureKind, hasC64Colors} = element.state.display, screenshot = Boolean(element.closest("#screenshots"));
+              return element.getAttribute("renderer") !== (screenshot ? "crt-geom-deluxe" : "vice") || pictureKind !== (screenshot ? "rgb" : "c64") ||
+                hasC64Colors !== (screenshot ? null : true) || element.hasAttribute("input") !== (!screenshot && element.hasAttribute("src"));
+            }).map(element => element.id || element.src)), []);
             const paletteComparison = await page.evaluate(async images => {
               const api = await import("/Web/test/api.js");
               const section = document.querySelectorAll("main > section")[2];

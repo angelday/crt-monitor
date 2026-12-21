@@ -1,4 +1,4 @@
-// CRTDisplayKit 0.3.0 (6e4448d)
+// CRTDisplayKit 0.3.0 (169e887)
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 // WebGL 2 adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
 // Copyright (C) 2010-2012 cgwg, Themaister and DOLLS (vertex shader)
@@ -539,14 +539,18 @@ var PIXEL_ASPECT_PRESETS = Object.freeze({
   "neo-geo": f2(45 / 44),
   vga: f2(5 / 6)
 });
-var DEFAULT_PIXEL_ASPECT = "square";
-function pixelAspectValue(value) {
+var DEFAULT_PIXEL_ASPECT = "auto";
+function activePixelAspect(value, pictureKind) {
+  return value !== "auto" ? value : pictureKind === "c64" ? "c64" : "square";
+}
+function pixelAspectValue(choice, pictureKind) {
+  const value = activePixelAspect(choice, pictureKind);
   if (typeof value === "string" && Object.hasOwn(PIXEL_ASPECT_PRESETS, value)) {
     return PIXEL_ASPECT_PRESETS[value];
   }
   const aspect = typeof value === "number" ? f2(value) : NaN;
   if (!Number.isFinite(aspect) || aspect < 0.25 || aspect > 4) {
-    throw new RangeError(`pixel aspect must be ${Object.keys(PIXEL_ASPECT_PRESETS).join(", ")}, or a number from 0.25 through 4`);
+    throw new RangeError(`pixel aspect must be auto, ${Object.keys(PIXEL_ASPECT_PRESETS).join(", ")}, or a number from 0.25 through 4`);
   }
   return aspect;
 }
@@ -3874,6 +3878,7 @@ async function preparePNG(input, { signal, limits = DEFAULT_IMPORT_LIMITS, diagn
 
 // src/internal/picture.js
 var storage = /* @__PURE__ */ new WeakMap();
+var PICTURE_KINDS = Object.freeze(["c64", "rgb"]);
 var PreparedPicture = class {
   constructor(values) {
     storage.set(this, values);
@@ -3894,6 +3899,12 @@ var PreparedPicture = class {
   get preparedImport() {
     return storage.get(this).prepared ?? null;
   }
+  // Whether C64 art's own colors are C64 colors, which a caller who named the kind may still want to know; null for a
+  // picture in its own colors.
+  get hasC64Colors() {
+    const prepared = this.preparedImport;
+    return prepared && hasC64Colors(prepared);
+  }
 };
 function pictureValues(picture) {
   return storage.get(picture);
@@ -3903,8 +3914,10 @@ function rgbPicture(decoded) {
   const bytes = decoded.rgba;
   const straight = new Uint8Array(bytes.length);
   const premultiplied = new Uint8Array(bytes.length);
+  let visible = false;
   for (let o = 0; o < bytes.length; o += 4) {
     const alpha = bytes[o + 3];
+    visible ||= alpha !== 0;
     straight[o + 3] = premultiplied[o + 3] = alpha;
     for (let c = o; c < o + 3; c++) {
       if (alphaMode === "premultiplied") {
@@ -3916,28 +3929,38 @@ function rgbPicture(decoded) {
       }
     }
   }
+  if (!visible) {
+    throw new C64ImportError("preparation", "noVisiblePixels");
+  }
   return new PreparedPicture({ kind: "rgb", width, height, straight, premultiplied });
 }
-function preparePicture(input, { metadata = null, limits, diagnosticColorLimit = 256 } = {}) {
+function preparePicture(input, { kind, metadata = null, limits, diagnosticColorLimit = 256 } = {}) {
+  if (kind !== void 0 && !PICTURE_KINDS.includes(kind)) {
+    throw new C64ImportError("preparation", "invalidPictureKind", { kind });
+  }
   const decoded = importValueKinds.get(input) === "decoded" ? input : createDecodedRGBAImage(input);
+  if (kind === "rgb") {
+    validateLimits(decoded.width, decoded.height, limits);
+    return rgbPicture(decoded);
+  }
   try {
     const prepared = prepareImageImport(decoded, { metadata, limits, diagnosticColorLimit });
-    if (hasC64Colors(prepared)) {
+    if (kind === "c64" || hasC64Colors(prepared)) {
       return new PreparedPicture({ kind: "c64", width: decoded.width, height: decoded.height, prepared });
     }
   } catch (error) {
-    if (!(error instanceof C64ImportError) || !["tooManyColors", "partiallyTransparentPixel"].includes(error.code)) {
+    if (kind === "c64" || !(error instanceof C64ImportError) || !["tooManyColors", "partiallyTransparentPixel"].includes(error.code)) {
       throw error;
     }
   }
   return rgbPicture(decoded);
 }
-async function preparePNGPicture(input, { signal, limits, diagnosticColorLimit = 256 } = {}) {
+async function preparePNGPicture(input, { kind, signal, limits, diagnosticColorLimit = 256 } = {}) {
   const decoded = await decodePNG(input, { signal, limits });
   if (signal?.aborted) {
     throw new C64ImportError("pngAdapter", "aborted");
   }
-  return preparePicture(decoded.image, { metadata: decoded.metadata, limits, diagnosticColorLimit });
+  return preparePicture(decoded.image, { kind, metadata: decoded.metadata, limits, diagnosticColorLimit });
 }
 
 // src/internal/controller.js
@@ -4057,6 +4080,7 @@ function rgbSource(picture, { mapping, limits }) {
   return {
     kind: "still",
     pictureKind: "rgb",
+    hasC64Colors: null,
     values: {},
     images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
     straight: Object.freeze({ width, height, rgba: straight }),
@@ -4104,7 +4128,15 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     validateLimits(image.width, image.height, limits);
     images[key] = image;
   }
-  return { kind: related ? "related" : "still", pictureKind: "c64", values, images, frameKey: null, displayFrames: {} };
+  return {
+    kind: related ? "related" : "still",
+    pictureKind: "c64",
+    hasC64Colors: Object.values(values).every((value) => hasC64Colors(value.preparedImport)),
+    values,
+    images,
+    frameKey: null,
+    displayFrames: {}
+  };
 }
 function createDisplayController(options = {}) {
   validateOptions(options, [
@@ -4172,9 +4204,11 @@ function createDisplayController(options = {}) {
     hasImage: source !== null,
     sourceKind: source?.kind ?? null,
     pictureKind: source?.pictureKind ?? null,
+    hasC64Colors: source?.hasC64Colors ?? null,
     renderer: renderer3,
     activeRenderer: source ? activeRenderer(renderer3, source.pictureKind) : null,
     pixelAspect,
+    activePixelAspect: source ? activePixelAspect(pixelAspect, source.pictureKind) : null,
     settings,
     output,
     mode,
@@ -4209,7 +4243,7 @@ function createDisplayController(options = {}) {
     scheduleLoop();
   }
   const parameters = () => ({ settings, output, mode, aspectCorrection, deviceScale, renderer: renderer3, pixelAspect });
-  const pixelAspectOf = (candidate, next) => candidate.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : PAL_PIXEL_ASPECT;
+  const pixelAspectOf = (candidate, next) => pixelAspectValue(next.pixelAspect, candidate?.pictureKind);
   function drawingDeviceScale({ width, height }, next) {
     if (next.deviceScale === 1) {
       return 1;
@@ -4270,7 +4304,7 @@ function createDisplayController(options = {}) {
       next.aspectCorrection,
       drawing,
       relevant,
-      candidate?.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : null,
+      pixelAspectOf(candidate, next),
       next.mode === "display" ? next.deviceScale : null
     ]);
   }
@@ -4581,6 +4615,7 @@ export {
   OUTPUTS,
   PIXEL_ASPECT_PRESETS,
   RENDERERS,
+  activePixelAspect,
   activeRenderer,
   createDecodedRGBAImage,
   createDisplayController,

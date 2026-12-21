@@ -100,7 +100,7 @@ try {
               preUpgrade.image={width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{
                 const c=api.CANONICAL_PALETTE[(i*7)%16];return[c.r,c.g,c.b,255];
               }).flat())};
-              preUpgrade.settings={viceBrightness:61};document.body.append(preUpgrade);
+              preUpgrade.renderer="vice";preUpgrade.input="c64";preUpgrade.settings={viceBrightness:61};document.body.append(preUpgrade);
               const component=await import("/Web/src/crt-monitor.js");
               const {runComponentChecks}=await import("/Web/Verification/component-checks.js");
               return runComponentChecks(api,component,fixtures,origin,corsOrigin,preUpgrade);

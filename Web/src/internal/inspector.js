@@ -62,6 +62,7 @@ const PANEL_MARKUP = `
     </button>
   </div>
   <dl class="facts">
+    <div><dt>Input</dt><dd id="inspector-input"></dd></div>
     <div><dt>Aspect</dt><dd id="inspector-aspect"></dd></div>
     <div id="inspector-original-row"><dt>Original</dt><dd id="inspector-original"></dd></div>
     <div><dt>Rendered</dt><dd id="inspector-rendered"></dd></div>
@@ -136,6 +137,7 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
   const filename = panel.querySelector(".inspector-filename");
   const closeButton = panel.querySelector(".inspector-close");
   const crt = find("inspector-crt");
+  const inputKind = find("inspector-input");
   const aspect = find("inspector-aspect");
   const originalRow = find("inspector-original-row");
   const originalLabel = find("inspector-original");
@@ -186,7 +188,9 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
     }
     const display = picture.state.display;
     const ownColors = display?.pictureKind === "rgb";
-    const pixelAspect = ownColors ? display.pixelAspect : "c64";
+    inputKind.textContent = ownColors ? "RGB" : "C64";
+    inputKind.title = ownColors ? "Drawn in its own colors" : "Mapped to the C64's sixteen colors";
+    const pixelAspect = display?.activePixelAspect ?? "square";
     const square = showsOriginal || !picture.aspectCorrection || pixelAspect === "square" || pixelAspect === 1;
     panel.dataset.view = showsOriginal ? "original" : "display";
     aspect.textContent = square ? "1:1" : "True";

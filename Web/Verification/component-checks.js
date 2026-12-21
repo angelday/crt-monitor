@@ -39,9 +39,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(error instanceof Error&&error.domain===domain&&error.code===code,`${label}: ${error?.domain}/${error?.code}`);
     return error;
   }
+  // An element for C64 art through VICE, which most checks draw; null leaves an attribute out.
   function create(attributes={}) {
     const element=document.createElement("crt-monitor");elements.push(element);
-    for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
+    for(const [name,value] of Object.entries({renderer:"vice",input:"c64",...attributes}))if(value!==null)element.setAttribute(name,value);
     document.body.append(element);return element;
   }
   const originalDecode=Image.prototype.decode;
@@ -74,6 +75,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(firstPanel.querySelector("#inspector-original").textContent === "7×5" &&
       firstPanel.querySelector("#inspector-rendered").textContent === `${firstInspectable.frameSize.width}×${firstInspectable.frameSize.height}` &&
       firstPanel.querySelectorAll(".palette-swatch").length === 16, "the inspector reads source geometry, CSS frame geometry, and palette");
+    check(firstPanel.querySelector("#inspector-input").textContent === "C64" &&
+      firstPanel.querySelector("#inspector-aspect").title === "True Aspect (PAL C64 pixels)", "the inspector names C64 input and its default pixel aspect");
     const filename = firstPanel.querySelector(".inspector-filename");
     check(filename.textContent === "First artwork" && !firstPanel.querySelector(".inspector-grip"),
       "the filename row replaces the drag handle and uses artwork text for unnamed inputs");
@@ -187,12 +190,13 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     // A picture in its own colors: the inspector has no sixteen-color palette, and its sliders are CRT-Geom Deluxe's.
     {
       const gradient=(width,height)=>({width,height,rgba:Uint8Array.from(Array.from({length:width*height},(_,i)=>{const x=i%width,y=Math.floor(i/width);return [(x*6)&255,(y*10)&255,((x+y)*13)&255,255];}).flat())});
-      const own=create({inspector:"","pixel-aspect":"snes"});own.image=gradient(40,25);await own.ready;
+      const own=create({inspector:"",renderer:"crt-geom-deluxe",input:null,"pixel-aspect":"snes"});own.image=gradient(40,25);await own.ready;
       check(own.canvas.getAttribute("aria-label")==="Artwork","a picture in its own colors without alt text is labeled as artwork");
       trigger(own).click();const ownPanel=panel(own),brightness=ownPanel.querySelector("#brightness");
       check(ownPanel.querySelector(".palette").hidden&&brightness.name==="crtGeomDeluxeBrightness"&&brightness.min==="0.1"&&brightness.max==="2"&&
         ownPanel.querySelector("#saturation").max==="4"&&ownPanel.querySelector("output").textContent==="1.00","the inspector shows CRT-Geom Deluxe's color sliders without a palette");
       check(ownPanel.querySelector("#inspector-aspect").textContent==="True"&&ownPanel.querySelector("#inspector-aspect").title==="True Aspect (SNES pixels)","the inspector names the picture's pixel aspect");
+      check(ownPanel.querySelector("#inspector-input").textContent==="RGB","the inspector names a picture in its own colors");
       brightness.value="1.2";brightness.dispatchEvent(new Event("input"));
       check(own.crtGeomDeluxeBrightness===1.2&&own.viceBrightness===100&&brightness.getAttribute("aria-valuetext")==="1.20","CRT-Geom Deluxe's brightness slider sets its own setting");
       own.renderer="vice";
@@ -209,8 +213,9 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(e.canvas.getAttribute("aria-label")==="Spectrum through VICE"&&e.canvas.getAttribute("role")==="img","accessible canvas alt label");
     check(e.id==="display-one"&&e.className==="artwork"&&e.shadowRoot.querySelector('[part="status"]').hidden,"ordinary host attributes and status parts");
     expectFrame(e,expected(accepted(raw())),"default component/renderer parity");
-    check(e.renderer==="auto"&&e.pixelAspect==="square"&&e.state.display.renderer==="auto"&&e.state.display.activeRenderer==="vice"&&e.state.display.pictureKind==="c64",
-      "C64 art draws with VICE by default");
+    check(e.renderer==="vice"&&e.input==="c64"&&e.pixelAspect==="auto"&&e.state.display.renderer==="vice"&&e.state.display.activeRenderer==="vice"&&
+      e.state.display.pictureKind==="c64"&&e.state.display.hasC64Colors===true&&e.state.display.pixelAspect==="auto"&&e.state.display.activePixelAspect==="c64",
+      "state reports the named renderer, C64 input, and the C64's pixel aspect");
     const config={viceBrightness:64,viceContrast:86,viceSaturation:73,viceTint:4.5,viceGamma:1.8,viceBlur:20,viceScanlineShade:40,
       viceOddLineOffset:10,viceUOnlyDelayLine:true,chipRevision:"vicii-first"};
     e.settings=config;e.output="2x";
@@ -235,8 +240,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       "Colodore's attributes are ignored");
     e.removeAttribute("colodore-brightness");
     e.setAttribute("renderer","colodore");
-    check(e.state.error?.code==="invalidAttribute"&&e.renderer==="auto"&&equal(Array.from(e.readback().rgba),Array.from(ignored.rgba)),"the renderer attribute rejects Colodore and keeps the frame");
-    e.removeAttribute("renderer");
+    check(e.state.error?.code==="invalidAttribute"&&e.renderer==="vice"&&equal(Array.from(e.readback().rgba),Array.from(ignored.rgba)),"the renderer attribute rejects Colodore and keeps the frame");
+    e.setAttribute("renderer","vice");
     await reject((async()=>{e.settings={viceBrightness:201};})(),"component","invalidSettings","invalid settings property rejects");
     await reject((async()=>{e.settings={brightness:58};})(),"component","invalidSettings","former unprefixed settings names are rejected");
     await reject((async()=>{e.settings={colodoreBrightness:58};})(),"component","invalidSettings","Colodore's settings are rejected");
@@ -362,9 +367,12 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const http=await reject(url.ready,"component","httpError","HTTP failure readiness");
     check(http.details.status===404&&url.state.status==="error","HTTP error status and fallback");expectFrame(url,urlFrame,"HTTP failure keeps previous picture");
     url.src="/fixtures/not-a-png.png";await reject(url.ready,"pngMetadata","invalidSignature","PNG header failure readiness");expectFrame(url,urlFrame,"decode failure keeps previous picture");
-    url.src="/fixtures/seventeen-colors.png";await url.ready;
-    check(url.state.display.pictureKind==="rgb"&&url.state.display.activeRenderer==="crt-geom-deluxe"&&url.canvas.getAttribute("aria-label")==="Artwork",
-      "seventeen colors draw in their own colors with CRT-Geom Deluxe");
+    url.src="/fixtures/seventeen-colors.png";await reject(url.ready,"preparation","tooManyColors","C64 input rejects seventeen colors");
+    expectFrame(url,urlFrame,"a picture C64 input can't map keeps the previous picture");
+    url.input=null;await url.ready;
+    check(!url.hasAttribute("input")&&url.state.display.pictureKind==="rgb"&&url.state.display.hasC64Colors===null&&url.state.display.renderer==="vice"&&url.canvas.getAttribute("aria-label")==="Artwork",
+      "without an input, seventeen colors draw in their own colors through the named renderer");
+    url.input="c64";
     url.src=corsOrigin+"/fixtures/canonical-indexed.png";await reject(url.ready,"component","sourceLoadFailed","normal cross-origin CORS failure");
     url.src="/fixtures/slow.png?latest-parameters";const slowReady=url.ready;check(url.getAttribute("aria-busy")==="true","URL loading exposes busy state");
     url.settings={viceBrightness:67,viceScanlineShade:20};url.output="3x";await slowReady;
@@ -387,7 +395,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(decodes===decodedOnce&&detachable.canvas===stableCanvas,"reconnect reuses prepared PNG with same output element");
     expectFrame(detachable,expected(nativePNG.accept()),"reconnected output parity");
     // Source ownership works even if bytes are assigned while disconnected.
-    const owned=document.createElement("crt-monitor");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
+    const owned=document.createElement("crt-monitor");elements.push(owned);owned.renderer="vice";owned.input="c64";const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
     const getterBytes=owned.image;getterBytes.fill(0);document.body.append(owned);await owned.ready;
     expectFrame(owned,expected(nativePNG.accept()),"disconnected assignment snapshots source and getter bytes");
     const phaseRaw=shift=>({width:8,height:4,rgba:Uint8Array.from(Array.from({length:32},(_,i)=>{
@@ -611,11 +619,11 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
         `WebGL 2 is unavailable (${deluxeWebGL.error}); CRT-Geom Deluxe draws on the CPU`);
       const rgbURL=resources+"CRTGeomDeluxe/rgb-40x25.png";
       const decoded=(await api.decodePNG(await (await fetch(rgbURL)).blob())).image,picture={width:decoded.width,height:decoded.height,rgba:decoded.rgba};
-      const deluxe=create({src:rgbURL,"pixel-aspect":"snes",output:"2x"});await deluxe.ready;
+      const deluxe=create({src:rgbURL,renderer:"crt-geom-deluxe",input:null,"pixel-aspect":"snes",output:"2x"});await deluxe.ready;
       const deluxeExpected=(scale=1)=>{
         const values=api.crtGeomDeluxeSettings(api.controllerSettings(deluxe.settings));
         const rgb=deluxe.state.display.pictureKind==="rgb",drawn=rgb?picture:c64Picture;
-        const pixelAspect=rgb?api.pixelAspectValue(deluxe.pixelAspect):api.PIXEL_ASPECT_PRESETS.c64;
+        const pixelAspect=api.pixelAspectValue(deluxe.pixelAspect,rgb?"rgb":"c64");
         const {width,height}=api.outputGeometry(deluxe.output,drawn,deluxe.aspectCorrection,pixelAspect);
         return {values,frame:api.renderCRTGeomDeluxe(drawn,values,width*scale,height*scale)};
       };
@@ -628,7 +636,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
           (deluxeAccelerated?api.withinCRTGeomDeluxeTolerance(difference,values):difference.maximum===0),`${label} visible canvas ${JSON.stringify(difference)}`);
         frames.push({label,width:actual.width,height:actual.height,rgba:actual.rgba});
       };
-      check(deluxe.state.display.pictureKind==="rgb"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe"&&deluxe.readback().width===92,"a picture in its own colors draws with CRT-Geom Deluxe at its pixel aspect");
+      check(deluxe.state.display.pictureKind==="rgb"&&deluxe.state.display.renderer==="crt-geom-deluxe"&&deluxe.readback().width===92,"a picture in its own colors draws with CRT-Geom Deluxe at its pixel aspect");
       expectDeluxe("CRT-Geom Deluxe draws the picture at 2x with the SNES pixel aspect");
       deluxe.setAttribute("crt-geom-deluxe-halation","0.2");deluxe.setAttribute("crt-geom-deluxe-curvature","");deluxe.crtGeomDeluxeSaturation=1.6;
       check(deluxe.crtGeomDeluxeHalation===0.2&&deluxe.crtGeomDeluxeCurvature===true&&deluxe.getAttribute("crt-geom-deluxe-saturation")==="1.6","CRT-Geom Deluxe's attributes and properties reflect each other");
@@ -645,14 +653,62 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       deluxe.mode="display";deluxe.renderer="vice";
       const viceOptions={settings:api.viceSettings(api.controllerSettings(deluxe.settings)),chipRevision:"vicii-normal",output:"3x",aspectCorrection:true,pixelAspect:1.25};
       expectFrame(deluxe,api.renderVICE(picture,viceOptions),"VICE draws the picture in its own colors on request",api.renderVICE(picture,{...viceOptions,deviceScale}));
-      check(deluxe.state.display.activeRenderer==="vice"&&deluxe.sourcePalette===null,"a picture in its own colors has no source palette");
-      deluxe.renderer="crt-geom-deluxe";deluxe.removeAttribute("crt-geom-deluxe-curvature");deluxe.src=strikeforceURL;await deluxe.ready;
+      check(deluxe.state.display.renderer==="vice"&&deluxe.sourcePalette===null,"a picture in its own colors has no source palette");
+      deluxe.renderer="crt-geom-deluxe";deluxe.removeAttribute("crt-geom-deluxe-curvature");deluxe.input="c64";deluxe.src=strikeforceURL;await deluxe.ready;
       c64Picture=strikeforce.indexedImage;
-      check(deluxe.state.display.pictureKind==="c64"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe","the renderer choice holds for C64 art");
+      check(deluxe.state.display.pictureKind==="c64"&&deluxe.state.display.renderer==="crt-geom-deluxe","the renderer choice holds for C64 art");
+      expectDeluxe("CRT-Geom Deluxe draws C64 art with a chosen pixel aspect");
+      deluxe.pixelAspect=null;check(deluxe.state.display.activePixelAspect==="c64","without a pixel aspect, C64 art has the PAL C64's pixels");
       expectDeluxe("CRT-Geom Deluxe draws C64 art with the PAL pixel aspect");
       check(equal(paletteRows(deluxe.displayPalette),api.crtGeomDeluxeDisplayPalette(api.crtGeomDeluxeSettings(api.controllerSettings(deluxe.settings))).map(c=>[c.r,c.g,c.b])),
         "displayPalette is CRT-Geom Deluxe's palette through its color sliders while it draws");
       deluxe.remove();
+    }
+    // Without a renderer, input, or pixel aspect, the picture's colors decide all three. Each named one overrides its own.
+    {
+      const only={renderer:null,input:null},bare=create(only),errors=[];bare.addEventListener("error",event=>errors.push(event.detail.error.code));
+      const drawnAs=(element,kind,renderer,pixelAspect)=>{const display=element.state.display;
+        return display.pictureKind===kind&&display.activeRenderer===renderer&&display.activePixelAspect===pixelAspect;};
+      const palette=(...colors)=>({width:colors.length,height:1,rgba:Uint8Array.from(colors.flatMap(color=>[0,2,4].map(i=>parseInt(color.slice(i,i+2),16)).concat(255)))});
+      check(["renderer","input","pixelAspect"].every(name=>bare[name]==="auto")&&bare.state.display.activeRenderer===null&&bare.state.status==="idle","the renderer, input, and pixel aspect default to auto");
+      check(equal(paletteRows(bare.displayPalette),paletteRows(api.displayPalette(rendererSettings({}),"vice"))),"before an image, displayPalette is the palette C64 art would draw with");
+      bare.image=raw();await bare.ready;
+      check(errors.length===0&&drawnAs(bare,"c64","vice","c64")&&bare.state.display.renderer==="auto"&&bare.canvas.getAttribute("aria-label")==="C64 artwork","an element with only a source recognizes C64 art");
+      expectFrame(bare,expected(accepted(raw())),"recognized C64 art draws with VICE");
+      bare.renderer="crt-geom-deluxe";check(drawnAs(bare,"c64","crt-geom-deluxe","c64"),"naming the renderer leaves the picture C64 art");
+      bare.renderer="auto";check(drawnAs(bare,"c64","vice","c64")&&bare.getAttribute("renderer")==="auto","auto can be named");bare.renderer=null;
+      bare.input="rgb";await bare.ready;
+      check(drawnAs(bare,"rgb","crt-geom-deluxe","square")&&bare.state.display.hasC64Colors===null,"RGB input keeps C64 colors as they are, and the renderer and pixel aspect follow");
+      bare.renderer="vice";
+      const rawPicture=raw(),values=rendererSettings({}),options={settings:values,chipRevision:values.chipRevision,output:"2x",aspectCorrection:true,pixelAspect:1};
+      expectFrame(bare,api.renderVICE(rawPicture,options),"VICE draws C64 colors as RGB input",api.renderVICE(rawPicture,{...options,deviceScale}));
+      bare.input="c64";await bare.ready;
+      check(bare.getAttribute("input")==="c64"&&bare.state.display.hasC64Colors===true,"C64 input reflects and maps the same picture");
+      expectFrame(bare,expected(accepted(raw())),"C64 input maps the same picture to C64 indices");
+      bare.pixelAspect="snes";
+      const wide={settings:values,chipRevision:values.chipRevision,output:"2x",aspectCorrection:true,pixelAspect:api.PIXEL_ASPECT_PRESETS.snes},indexed=accepted(raw()).indexedImage;
+      expectFrame(bare,api.renderVICE(indexed,wide),"a chosen pixel aspect applies to C64 input",api.renderVICE(indexed,{...wide,deviceScale}));
+      bare.pixelAspect=null;
+      const held=visible(bare);bare.setAttribute("input","nes");
+      check(bare.state.error?.code==="invalidAttribute"&&bare.input==="c64"&&bare.state.status==="error","an unknown input is reported");expectFrame(bare,held,"an unknown input keeps the picture");
+      bare.setAttribute("input","c64");check(bare.state.status==="ready"&&bare.state.error===null,"naming the same input again clears the error without loading");
+      // The EGA palette: C64 input maps it and tells that its colors are not the C64's, which is why auto leaves it alone.
+      const ega=()=>palette("000000","0000aa","00aa00","00aaaa","aa0000","aa00aa","aa5500","aaaaaa","555555","5555ff","55ff55","55ffff","ff5555","ff55ff","ffff55","ffffff");
+      bare.image=ega();await bare.ready;
+      check(bare.state.display.pictureKind==="c64"&&bare.state.display.hasC64Colors===false&&bare.sourcePalette.every(Boolean),"C64 input maps another machine's sixteen colors and reports them");
+      bare.input=null;bare.renderer=null;await bare.ready;check(drawnAs(bare,"rgb","crt-geom-deluxe","square"),"another machine's sixteen colors are not recognized as C64 art");
+      // Few colors say little: the documented limit of recognizing a picture by them.
+      bare.image=palette("000000","555555","aaaaaa","ffffff");await bare.ready;check(drawnAs(bare,"c64","vice","c64"),"four grays pass for C64 art");
+      bare.input="rgb";await bare.ready;check(drawnAs(bare,"rgb","crt-geom-deluxe","square"),"RGB input keeps four grays");
+      // Attributes after the source, in one task, reach its first frame.
+      const late=create(only),lateRenders=[];late.addEventListener("ready",event=>lateRenders.push(event.detail.state.pictureKind));
+      late.image=raw();const replaced=reject(late.ready,"component","superseded","an input after the source replaces its load");late.input="rgb";late.renderer="vice";await late.ready;await replaced;
+      check(lateRenders.join()==="rgb"&&drawnAs(late,"rgb","vice","square"),"an input and renderer set right after the source reach the first frame");
+      const pair=create({...only,"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],input:"rgb",playing:"false"});
+      await reject(pair.ready,"component","phasesRequireC64Input","a laced pair rejects RGB input");
+      pair.removeAttribute("input");await pair.ready;
+      check(drawnAs(pair,"c64","vice","c64")&&pair.state.display.hasC64Colors===true,"a laced pair is C64 art without an input");
+      for(const element of [bare,late,pair])element.remove();
     }
     const vicePair=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],"even-column-phase":"phaseA",playing:"false",output:"2x"});
     await vicePair.ready;

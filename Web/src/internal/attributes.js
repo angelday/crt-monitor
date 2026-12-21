@@ -11,6 +11,9 @@ import {
 } from "../../vendor/crtdisplaykit.js";
 import { DEFAULT_COMPONENT_SETTINGS, normalizeComponentSettings } from "./settings.js";
 
+// What a picture is read as: C64 art, mapped to C64 indices, its own colors, or whichever its colors say.
+export const INPUTS = Object.freeze(["auto", "c64", "rgb"]);
+
 const kebab = (name) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 const capitalized = (name) => name[0].toUpperCase() + name.slice(1);
 
@@ -33,6 +36,7 @@ export const SETTING_ATTRIBUTES = Object.freeze({
 });
 export const CONTROL_ATTRIBUTES = Object.freeze({
   renderer: "renderer",
+  input: "input",
   "pixel-aspect": "pixelAspect",
   output: "output",
   mode: "mode",
@@ -42,6 +46,7 @@ export const CONTROL_ATTRIBUTES = Object.freeze({
 });
 export const CONTROL_DEFAULTS = Object.freeze({
   renderer: DEFAULT_RENDERER,
+  input: "auto",
   pixelAspect: DEFAULT_PIXEL_ASPECT,
   output: DEFAULT_OUTPUT,
   mode: "display",
@@ -96,8 +101,10 @@ export function parseAttribute(name, value) {
       normalizeComponentSettings({ [property]: parsed });
     } else if (property === "renderer" && !RENDERERS.includes(parsed)) {
       throw Error("invalid renderer");
+    } else if (property === "input" && !INPUTS.includes(parsed)) {
+      throw Error("invalid input");
     } else if (property === "pixelAspect") {
-      // A preset's name, or a number.
+      // "auto", a preset's name, or a number.
       parsed = parsed.trim();
       if (!/^[a-z]/.test(parsed)) {
         parsed = parsed ? Number(parsed) : NaN;

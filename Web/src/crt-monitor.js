@@ -81,7 +81,7 @@ function snapshotInput(value) {
 class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   // The element's contract: another build registers over it only with the same number. Raise it when an attribute,
   // property, method, or event changes in a way that page code must follow.
-  static [REGISTRATION] = 1;
+  static [REGISTRATION] = 2;
   /** The version of <crt-monitor> this build is. */
   static version = VERSION;
   /** The version of the CRTDisplayKit engine it was built with. */
@@ -210,7 +210,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (this.#controller) {
       return;
     }
-    const { settings, ...controls } = this.#configuration;
+    const { settings, input, ...controls } = this.#configuration;
     this.#controller = createDisplayController({
       canvas: this.#canvas,
       ...controls,
@@ -335,7 +335,15 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 
   // The label without alt text: C64 artwork, or any other artwork in its own colors.
   #defaultLabel() {
-    return this.#controller?.state.pictureKind === "rgb" ? "Artwork" : "C64 artwork";
+    const kind = this.#controller?.state.pictureKind ?? this.#pictureKind(this.#source);
+    return kind === "c64" ? "C64 artwork" : "Artwork";
+  }
+
+  // What a source is prepared as: the named input, C64 art for a laced pair, or undefined for a picture the engine is
+  // to recognize by its colors.
+  #pictureKind(source) {
+    const { input } = this.#configuration;
+    return input !== "auto" ? input : source?.kind === "urls" ? "c64" : undefined;
   }
 
   #updateInspector() {
@@ -397,8 +405,15 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   }
 
   async #prepareSource(source, signal) {
+    // Scripts often set a source before its input. Waiting out the current task's assignments fetches it only once.
+    await null;
+    signal.throwIfAborted();
     if (source.error) {
       throw source.error;
+    }
+    const pictureKind = this.#pictureKind(source);
+    if (source.kind === "urls" && pictureKind !== "c64") {
+      throw componentError("phasesRequireC64Input");
     }
     let input = source.value,
       url = null;
@@ -418,8 +433,9 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
         throw componentError("invalidSourceURL", {}, cause);
       }
     }
-    if (this.#preparedSource?.source === source && this.#preparedSource.url === url) {
-      return { prepared: this.#preparedSource.prepared, url };
+    const cached = this.#preparedSource;
+    if (cached?.source === source && cached.url === url && cached.pictureKind === pictureKind) {
+      return cached;
     }
     if (phaseURLs) {
       const [phaseA, phaseB] = await Promise.all(
@@ -439,7 +455,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       if (role === null) {
         throw componentError("inconclusivePhaseAlignment");
       }
-      return { prepared, url };
+      return { source, prepared, url, pictureKind };
     }
     if (url !== null) {
       input = await this.#fetchPNG(url, signal);
@@ -449,17 +465,17 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (["picture", "prepared", "accepted", "relatedPrepared", "relatedAccepted"].includes(kind)) {
       prepared = input;
     } else if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
-      prepared = preparePicture(input);
+      prepared = preparePicture(input, { kind: pictureKind });
     } else if (
       (typeof Blob !== "undefined" && input instanceof Blob) ||
       input instanceof Uint8Array ||
       input instanceof ArrayBuffer
     ) {
-      prepared = await preparePNGPicture(input, { signal });
+      prepared = await preparePNGPicture(input, { kind: pictureKind, signal });
     } else {
       throw componentError("invalidInput");
     }
-    return { prepared, url };
+    return { source, prepared, url, pictureKind };
   }
 
   async #fetchPNG(url, signal) {
@@ -498,12 +514,11 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       if (!current()) {
         return;
       }
-      const prepared = result.prepared;
-      await controller.setImage(prepared, { signal: abort.signal });
+      await controller.setImage(result.prepared, { signal: abort.signal });
       if (!current()) {
         return;
       }
-      this.#preparedSource = { source, url: result.url, prepared };
+      this.#preparedSource = result;
       this.#sourceAbort = null;
       this.#error = null;
       this.#updateStatus("ready");
@@ -544,6 +559,14 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
   }
 
+  // Loads the current source again, for a change in how it is prepared.
+  #reloadSource() {
+    this.#beginSourceChange();
+    if (this.#connected) {
+      this.#loadSource(this.#sourceRevision);
+    }
+  }
+
   #selectURLSource() {
     const a = this.getAttribute("src-a"),
       b = this.getAttribute("src-b"),
@@ -578,6 +601,11 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 
   #applyControl(property, value) {
     const previous = this.#configuration;
+    if (property === "input" && value !== previous.input && this.#source) {
+      this.#configuration = { ...previous, input: value };
+      this.#reloadSource();
+      return;
+    }
     if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
       this.#configuration = {
         ...previous,
@@ -587,7 +615,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       this.#configuration = { ...previous, [property]: value };
     }
     try {
-      if (this.#controller) {
+      if (this.#controller && property !== "input") {
         if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
           this.#controller.updateSettings(controllerSettings({ [property]: value }));
         } else if (property === "renderer") {

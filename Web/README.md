@@ -1,6 +1,6 @@
 # CRT Monitor For The Web
 
-`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both. The element supports still images, laced playback of C64 art, reconstructed pixels, picture controls, and an optional inspector. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
+`<crt-monitor>` shows pixel art on an emulated CRT on a webpage. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and attributes name the renderer, the colors, and the pixel aspect when you know what a picture is. The element supports still images, laced playback of C64 art, reconstructed pixels, picture controls, and an optional inspector. It is built on the JavaScript engine of [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit).
 
 `crt-monitor.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
 
@@ -14,6 +14,28 @@ Place `crt-monitor.js` beside your page and serve both over HTTP:
 <script type="module">
   import "./crt-monitor.js";
 </script>
+```
+
+Only the source is required. Three attributes decide how a picture looks, each `auto` unless you set it:
+
+| Attribute | Decides | `auto`, the default |
+|---|---|---|
+| [`renderer`](#rendering) | The CRT effect: `vice` or `crt-geom-deluxe` | VICE for C64 art, CRT-Geom Deluxe otherwise |
+| [`input`](#images-and-color-mapping) | What the source is read as: `c64` for C64 art mapped to C64 indices, or `rgb` for its own colors | C64 art when its colors look like the C64's, its own colors otherwise; a laced pair is C64 art |
+| [`pixel-aspect`](#aspect-ratio-and-size) | The shape of the picture's pixels | The PAL C64's for C64 art, square otherwise |
+
+```html
+<!-- Named as C64 art through VICE -->
+<crt-monitor src="./c64.png" renderer="vice" input="c64"></crt-monitor>
+
+<!-- The same C64 colors and proportions through CRT-Geom Deluxe -->
+<crt-monitor src="./c64.png" renderer="crt-geom-deluxe" input="c64"></crt-monitor>
+
+<!-- A Neo Geo screenshot in its own colors -->
+<crt-monitor src="./neo-geo.png" renderer="crt-geom-deluxe" pixel-aspect="neo-geo"></crt-monitor>
+
+<!-- Four grays, which auto would take for C64 art -->
+<crt-monitor src="./game-boy.png" input="rgb"></crt-monitor>
 ```
 
 Importing the module registers `<crt-monitor>` automatically. With the package installed, the equivalent import is `import "crt-monitor"`. The package is not published to a registry.
@@ -77,15 +99,23 @@ Use `src` for a PNG URL, or assign a local `File`, `Blob`, `Uint8Array`, or `Arr
 
 You can also assign `{width, height, rgba}`. `rgba` must be a `Uint8Array` or `Uint8ClampedArray` containing tightly packed RGBA bytes, starting at the top-left pixel. The default interpretation is straight alpha and sRGB. Local input is processed in the browser and is not uploaded.
 
-Images retain their original dimensions; no quantization or resizing is performed during import. A picture is C64 art when it has at most sixteen visible colors, no partially transparent pixel, and C64 colors: canonical colors, a known palette's, or each within a CIEDE2000 distance of 22 of the C64 color the mapping proposal gives it. Every known C64 palette is within that distance; sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, are not. C64 art maps to C64 indices: exact canonical colors take priority, followed by known palette recognition and then the perceptual mapping proposal, which the component accepts automatically.
+Images retain their original dimensions; no quantization or resizing is performed during import. `input` says what a picture is read as.
 
-Any other picture keeps its own colors and is drawn at its [pixel aspect](#aspect-ratio-and-size). Display mode draws it over black, and Pixels mode keeps its alpha. A fully clear image is rejected either way.
+`input="auto"`, the default, recognizes a picture by its colors. It is C64 art when it has at most sixteen visible colors, no partially transparent pixel, and C64 colors: canonical colors, a known palette's, or each within a CIEDE2000 distance of 22 of the C64 color it maps to. Every known C64 palette is within that distance; sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, are not. Any other picture keeps its own colors.
+
+A picture with only a few colors can pass for C64 art without being any: black and white, four grays, and some of CGA's four-color palettes do. Name the input whenever you know what a picture is.
+
+`input="rgb"` keeps a picture's own colors, however many it has. Display mode draws it over black, and Pixels mode keeps its alpha.
+
+`input="c64"` maps the picture to C64 indices, whatever its colors. Exact canonical colors take priority, followed by known palette recognition and then a perceptual match, which the component accepts automatically, so screenshots from different emulators and palettes draw in the same colors. Art that `auto` recognizes is mapped the same way. The picture needs at most sixteen visible colors and no partially transparent pixel; one that doesn't fit fails with `preparation/tooManyColors` or `preparation/partiallyTransparentPixel`, and the last successful image stays. `state.display.hasC64Colors` tells whether the colors would have been recognized.
+
+Changing `input` prepares the current source again, with a new `ready` promise. A fully clear image is rejected either way.
 
 Input and output are limited to 16,384 pixels per side and 16,777,216 pixels in total. Rendering also needs intermediate surfaces within those limits, so a large input may not fit the requested output.
 
 ## Rendering
 
-`renderer` chooses the renderer: `auto`, the default, draws C64 art with VICE and other pictures with CRT-Geom Deluxe; `vice` and `crt-geom-deluxe` draw every picture with that renderer. `state.display.activeRenderer` reports the one drawing. Each renderer keeps its own settings, and both draw at the same window size, so switching renderers does not resize the artwork.
+`renderer` chooses the renderer: `auto`, the default, draws C64 art with VICE and other pictures with CRT-Geom Deluxe; `vice` and `crt-geom-deluxe` draw every picture with that renderer, and have no say in how its colors are read. `state.display.activeRenderer` reports the one drawing. Changing the renderer redraws the picture without loading it again. Each renderer keeps its own settings, and both draw at the same window size, so switching renderers does not resize the artwork.
 
 ### VICE
 
@@ -116,7 +146,7 @@ Supply two related phase images instead of `src`:
 </crt-monitor>
 ```
 
-Laced pairs are C64 art. Both phases must have matching dimensions, valid image data, and at most sixteen distinct visible colors across the pair. The component shares one color mapping between them, detects which phase supplies the even columns, and alternates the images automatically. Inconclusive alignment requires `even-column-phase="phaseA"` or `"phaseB"`.
+Laced pairs are always C64 art, and `input="rgb"` fails with `component/phasesRequireC64Input`. Both phases must have matching dimensions, valid image data, and at most sixteen distinct visible colors across the pair. The component shares one color mapping between them, detects which phase supplies the even columns, and alternates the images automatically. Inconclusive alignment requires `even-column-phase="phaseA"` or `"phaseB"`.
 
 The default phase duration is 20 ms: a nominal 50 phase slots per second, or 40 ms for a complete A/B cycle. Browser scheduling and display refresh determine the visible timing; missed slots are skipped rather than queued.
 
@@ -126,6 +156,7 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 <crt-monitor
   src-a="./phase-a.png"
   src-b="./phase-b.png"
+  renderer="vice"
   mode="pixels">
 </crt-monitor>
 ```
@@ -141,10 +172,11 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 | `even-column-phase` | `evenColumnPhase` | `auto`, `phaseA`, `phaseB` | `auto` |
 | `alt` | `alt` | Accessible image label; empty marks it decorative | Canvas label: "C64 artwork", or "Artwork" for a picture in its own colors |
 | `renderer` | `renderer` | `auto`, `vice`, `crt-geom-deluxe` | `auto` |
+| `input` | `input` | `auto`, `c64` for C64 art, `rgb` for the picture's own colors; see [Images And Color Mapping](#images-and-color-mapping) | `auto` |
 | `output` | `output` | `2x`, `3x` | `2x` |
 | `mode` | `mode` | `display`, `pixels` | `display` |
 | `aspect-correction` | `aspectCorrection` | Boolean | `true` |
-| `pixel-aspect` | `pixelAspect` | A preset name or a number from 0.25 through 4; see [Aspect Ratio And Size](#aspect-ratio-and-size) | `square` |
+| `pixel-aspect` | `pixelAspect` | `auto`, a preset name, or a number from 0.25 through 4; see [Aspect Ratio And Size](#aspect-ratio-and-size) | `auto` |
 | `playing` | `playing` | Boolean | `true` |
 
 ### Rendering Settings
@@ -188,13 +220,13 @@ JavaScript properties take typed numbers, booleans, or the listed strings. Assig
 
 ### Aspect Ratio And Size
 
-Aspect correction is enabled by default in both modes. For a 320x200 input, the component produces 600x400 pixels at `2x` and 900x600 at `3x`, the sizes of VICE's window; see [Rendering](#rendering). Both renderers draw at that size.
+Aspect correction is enabled by default in both modes. For 320x200 C64 art, the component produces 600x400 pixels at `2x` and 900x600 at `3x`, the sizes of VICE's window; see [Rendering](#rendering). Both renderers draw at that size.
 
-C64 art always has the PAL C64's pixel aspect. `pixel-aspect` gives the shape of a picture's pixels when it is in its own colors, as width over height: a number from 0.25 through 4, or the name of the machine that drew it.
+`pixel-aspect` gives the shape of a picture's pixels as width over height: a number from 0.25 through 4, or the name of the machine that drew it. `auto`, the default, is `c64` for C64 art and `square` for a picture in its own colors. A value you set applies to either.
 
 | `pixel-aspect` | Machine and mode | Width over height | A typical picture at `2x` |
 |---|---|---|---|
-| `square` | Square pixels, the default | 1 | 320x200 → 640x400 |
+| `square` | Square pixels | 1 | 320x200 → 640x400 |
 | `c64` | Commodore 64 on PAL | 0.9365 | 320x200 → 600x400 |
 | `amiga-pal` | Amiga low resolution on PAL | 1.0396 | 320x256 → 666x512 |
 | `amiga-ntsc` | Amiga low resolution on NTSC | 6/7, 0.8571 | 320x200 → 549x400 |
@@ -206,7 +238,7 @@ C64 art always has the PAL C64's pixel aspect. `pixel-aspect` gives the shape of
 A machine's preset is BT.601's square-pixel rate, 7.375 MHz for PAL and 6 3/22 MHz for NTSC, divided by its pixel clock. For a mode with twice as many pixels per line, such as Amiga high resolution, give half the low-resolution aspect as a number, such as `pixel-aspect="0.5198"`. A square-pixel picture draws as if aspect correction were off.
 
 ```html
-<crt-monitor src="zelda.png" pixel-aspect="snes"></crt-monitor>
+<crt-monitor src="zelda.png" renderer="crt-geom-deluxe" pixel-aspect="snes"></crt-monitor>
 ```
 
 Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square-pixel dimensions, whatever the pixel aspect: 640x400 at `2x` or 960x600 at `3x`. This changes geometry in both modes; it does not disable CRT effects in Display mode or change the palette. CSS can resize either view while preserving its intrinsic proportions.
@@ -244,7 +276,7 @@ picture.viceBrightness = 110;
 picture.settings = {}; // Reset every rendering setting to its default.
 ```
 
-`settings` uses the rendering property names from the tables, such as `viceBlur`, `crtGeomDeluxeHalation`, and `chipRevision`, and holds both renderers' settings. It does not include `renderer`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, or playback controls. Changing settings reuses the imported image without fetching or decoding it again.
+`settings` uses the rendering property names from the tables, such as `viceBlur`, `crtGeomDeluxeHalation`, and `chipRevision`, and holds both renderers' settings. It does not include `renderer`, `input`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, or playback controls. Changing settings reuses the imported image without fetching or decoding it again.
 
 `displayPalette` is available before an image loads. It returns the colors used by Pixels mode for the current settings, including while CRT effects are active. Each read returns independent RGB values.
 
@@ -254,7 +286,7 @@ Setting a nonempty `src` clears the phase URLs. Setting a nonempty phase URL cle
 
 Assign a source before awaiting its `ready` promise. Without a source, the initial promise waits. A newer source rejects an unfinished previous attempt with `component/superseded`; removal uses `component/disconnected`, and clearing the source uses `component/noSource`. Control errors are reported separately and do not replace source readiness.
 
-`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `pictureKind` (`c64` for C64 art, `rgb` for a picture in its own colors, or `null`), `renderer` (the choice), `activeRenderer` (`vice`, `crt-geom-deluxe`, or `null` without an image), `pixelAspect`, `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, `accelerated` (whether the visible frame was drawn with WebGL), and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
+`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `pictureKind` (`c64` for C64 art, `rgb` for a picture in its own colors, or `null`), `hasC64Colors` (whether C64 art's own colors are C64 colors, or `null` for a picture in its own colors), `renderer` (the choice), `activeRenderer` (`vice`, `crt-geom-deluxe`, or `null` without an image), `pixelAspect` (the choice), `activePixelAspect` (the preset or number the picture is drawn at, or `null` without an image), `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, `accelerated` (whether the visible frame was drawn with WebGL), and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
 
 The canonical identity palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
 
@@ -291,7 +323,7 @@ picture.addEventListener("error", event => {
 });
 ```
 
-Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG decoding and import retain their own domains.
+Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, `component/phasesRequireC64Input`, and `component/invalidAttribute` for an attribute value outside its range. Errors from PNG decoding and import retain their own domains.
 
 ## Styling And Accessibility
 
@@ -309,19 +341,19 @@ crt-monitor::part(status) {
 
 Exposed parts are `canvas` and `status`. CSS variables are `--crt-monitor-background`, `--crt-monitor-status-color`, and `--crt-monitor-image-rendering`. Pixel view defaults to pixelated sampling. A child with `slot="fallback"` replaces the default status content.
 
-The canvas has an image role and uses `alt` as its accessible label. An omitted label defaults to "C64 artwork", or "Artwork" for a picture in its own colors; `alt=""` marks it decorative. Loading sets `aria-busy`, and the status region uses polite announcements.
+The canvas has an image role and uses `alt` as its accessible label. An omitted label defaults to "C64 artwork" for C64 art and "Artwork" for a picture in its own colors; `alt=""` marks it decorative. Loading sets `aria-busy`, and the status region uses polite announcements.
 
 ## Artwork Inspector
 
 Add the `inspector` attribute to make the artwork a button once its first source is ready.
 
 ```html
-<crt-monitor src="artwork.png" alt="C64 artwork" inspector></crt-monitor>
+<crt-monitor src="artwork.png" renderer="vice" input="c64" alt="C64 artwork" inspector></crt-monitor>
 ```
 
 The panel starts closed. Click the artwork or activate it with the keyboard to open or close it. Escape and the floating panel's close button also dismiss it. The panel floats beside the artwork at 48rem by 32rem or larger. The floating panel fades out when less than 50% of the artwork is visible and returns once at least 50% is visible. Drag it by its background or use arrow keys on the filename row. Double-click the filename or press Home there to restore its position. In a smaller window it opens below the artwork, after any content supplied with `slot="caption"`. Opening the inspector on another display closes the previous one in that document. Each display retains its own settings.
 
-The inspector shows the filename on one line above the source dimensions, rendered dimensions in CSS pixels, aspect, and, for C64 art, the drawing renderer's palette, with unused colors crossed out. The aspect's tooltip names the pixel shape. It adjusts the drawing renderer's brightness, contrast, saturation, and CRT mode through the same properties available to scripts, in that renderer's units and ranges. **Reset** restores the drawing renderer's three color values from when the inspector was enabled. For laced artwork with reduced motion requested, the panel disables switching to CRT mode. The `artwork` and `inspector` shadow parts are available for styling.
+The inspector shows the filename on one line above the input, **C64** or **RGB**, the source dimensions, rendered dimensions in CSS pixels, aspect, and, for C64 art, the drawing renderer's palette, with unused colors crossed out. The aspect's tooltip names the pixel shape. It adjusts the drawing renderer's brightness, contrast, saturation, and CRT mode through the same properties available to scripts, in that renderer's units and ranges. **Reset** restores the drawing renderer's three color values from when the inspector was enabled. For laced artwork with reduced motion requested, the panel disables switching to CRT mode. The `artwork` and `inspector` shadow parts are available for styling.
 
 A page with an Original view can supply an `<img slot="original">` and enable it with the `original-view` attribute. The image takes the place of the CRT canvas inside the same button. The inspector then shows the source palette and image details. The caller supplies and loads the PNG, chooses when to switch views, and controls playback with `pause()` and `play()`.
 
