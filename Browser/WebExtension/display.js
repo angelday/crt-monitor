@@ -143,9 +143,11 @@
             && original.matches(".screenshot-gallery")
             && (isLemonGamePage() || (location.pathname === "/games/screen_gallery.php" && window.top !== window));
 
-        // Picture settings keep the component's defaults: Display mode at 2x,
-        // VICE's window at double size, with aspect correction.
+        // The supported sites show C64 art, so VICE draws it as such. Picture
+        // settings keep the component's defaults: Display mode at 2x, VICE's
+        // window at double size, with aspect correction.
         const picture = document.createElement(TAG);
+        picture.renderer = "vice";
         picture.setAttribute(MARK, "display");
         picture.alt = key === "single" ? altText(original)
             : (original.closest("figure")?.querySelector("figcaption")?.textContent.trim() || altText(original));
@@ -170,6 +172,7 @@
                 URL.createObjectURL(new Blob([bytes], {type: "image/png"}))));
             [picture.srcA, picture.srcB] = blobURLs;
         } else {
+            picture.input = "c64";
             picture.image = new Uint8Array(phases[0]);
         }
 
@@ -196,11 +199,12 @@
         }
 
         try {
+            // A picture the element can't map, such as a resized or filtered
+            // screenshot with more than sixteen colors, fails here. One it
+            // maps from colors unlike the C64's isn't C64 art. Both stay as
+            // the page shows them.
             await picture.ready;
-            // The supported sites' artwork is C64 art. A picture the element
-            // draws in its own colors, such as a resized or filtered screenshot
-            // with more than sixteen colors, stays as the page shows it.
-            if (picture.state.display?.pictureKind !== "c64") {
+            if (phases.length === 1 && !picture.state.display?.hasC64Colors) {
                 throw Object.assign(new Error("The picture is not C64 art."), {code: "notC64Art"});
             }
         } catch (error) {

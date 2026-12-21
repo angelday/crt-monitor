@@ -18,7 +18,7 @@ Everything renders through CRTDisplayKit, an independent GPL-2.0-or-later reposi
 
 The Aseprite extension works in any Aseprite and uses a native live view only when an Aseprite defines `CRTMonitor` with a matching `version`, the contract `Aseprite/NATIVE-INTEGRATION.md` describes; keep that document aligned with the extension's `live` path. Keep the helper's path complete: stock Aseprite uses it for everything, laced pictures included, and Export always writes the helper's render.
 
-The browser extension shows C64 art only: `display.js` leaves a picture alone when the element reads it as anything other than C64 art. Other apps reach it only through the generic `crtmonitor-inspect` URL scheme and the `CRTMonitorInspectorName` key an app declares; keep that hook generic.
+The browser extension shows C64 art only: `display.js` reads every picture as C64 art (`input="c64"`), and leaves it alone when the element can't map it or reports that a still's colors are not C64 colors. Other apps reach it only through the generic `crtmonitor-inspect` URL scheme and the `CRTMonitorInspectorName` key an app declares; keep that hook generic.
 
 ## Direction
 
