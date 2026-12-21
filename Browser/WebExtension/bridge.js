@@ -333,7 +333,7 @@
 
     function artworkFrom(element, images) {
         const urls = images.map(image => image.src);
-        // <crt-monitor> reads PNG only; a GIF artwork stays as the page has it.
+        // The extension fetches PNG artwork only; a GIF artwork stays as the page has it.
         return urls.every(isPNG) ? {element, urls} : null;
     }
 
