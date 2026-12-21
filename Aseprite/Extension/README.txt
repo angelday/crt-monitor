@@ -77,6 +77,8 @@ With VICE, the monitor applies CRT processing whenever the visible image fits th
 Monitor controls
 ================
 
+Pinch or scroll the mouse wheel over the monitor to zoom the preview through 100%, 125%, 150%, 175%, 200%, and higher steps. Drag the picture to pan. Default zoom shows the whole render at 100%, and its percentage shows the current zoom. The 2x and 3x output controls still set the rendered PNG dimensions.
+
 Use the preview controls to select 2x or 3x output, and CRT options to switch off True Aspect for square pixels or adjust VICE's picture settings. Unprocessed previews keep the same size and aspect settings; calibration and CRT effects apply again when CRT rendering returns. "Export → Save as rendered PNG" saves the complete monitor image at the selected output size, excluding the detail crop, enlargement, brush preview, and clash marks. With Auto-refresh off, refresh first to include recent edits.
 
 "Export → Save as executable PRG" captures the current visible frame again and displays it on a C64 in the selected Hires or Multicolor mode, without CRT effects or display scaling. Pick one of the 16 C64 border colors in the Export dialog. Hires requires 320×200 pixels and two colors per 8×8 cell; Multicolor requires 160×200 logical or 320×200 paired pixels with valid cell colors and a shared background. The dialog explains why export is blocked and checks even with Clashes off. Fully transparent pixels become black in the export; partial transparency and more than 16 colors prevent export. Load and RUN the PRG; reset to leave the picture.
@@ -89,7 +91,7 @@ Open "Document Info → Help and keyboard shortcuts" for a quick guide to the co
 
 In Document Info, above "Forget saved settings", a compact summary shows whether the document has monitor settings, its palette mode or MAME, and what is stored: with VICE, calibration, VIC-II model, scale/pixels, auto-refresh, clash mode/checking, and cell outline, or for a laced picture, scale, auto-refresh, and Flicker; with MAME, pixel aspect, curvature, calibration, scale, and auto-refresh. Save the document to keep those settings. "Forget saved settings" removes the profile and closes the monitor; the next opening starts at setup again, including the emulation choice.
 
-In Multicolor, Detected BG is the only status row below the image. Hires hides that row. Document Info on the third button row opens a separate floating window with the current frame, palette mode, input/output dimensions, detail/render scales, pixel geometry, whether the picture is laced, bitmap checks, and whether CRT processing is on. It updates with each render, keeps its position across refreshes and reopening, and closes with the monitor. Cell outline, beside Auto-refresh and Clashes in both modes, draws a thin white outline around the 4x8 or 8x8 cell you are pointing at, in the monitor and in 2x detail. It is off by default and saved with your monitor settings.
+In Multicolor, Detected BG is the only status row below the image. Hires hides that row. Document Info opens a separate floating window with the current frame, palette mode, input/output dimensions, detail/render scales, pixel geometry, whether the picture is laced, bitmap checks, and whether CRT processing is on. It updates with each render, keeps its position across refreshes and reopening, and closes with the monitor. Cell outline, beside Auto-refresh and Clashes in both modes, draws a thin white outline around the 4x8 or 8x8 cell you are pointing at, in the monitor and in 2x detail. It is off by default and saved with your monitor settings.
 
 The 2x detail button opens an optional floating window showing the vicinity of your editing position in an area capped at 360x240 pixels. It opens docked directly below the monitor and stays there as the monitor refreshes; drag it elsewhere to keep your own position, or click 2x detail again to dock it back. It uses 2x nearest-neighbor enlargement, including CRT scanlines, follows your pointer, and holds its last position when the pointer leaves the artwork. The Cell outline also appears here. Refreshes preserve whether it is open; closing the main monitor closes it too. The 2x and 3x output controls remain independent of the fixed 2x detail enlargement.
 
@@ -156,6 +158,7 @@ Changelog
 
 2.1
 
+- Pinch or use the mouse wheel over the preview to zoom, then drag to pan. Default zoom takes you back to 100%, and PNGs still export at the 2x or 3x output size you selected.
 - 2:1 pixels now come from your document. In Multicolor, the monitor shows pixels double-wide when the canvas is 160 pixels wide or "Sprite → Properties... → Pixel Aspect Ratio" is set to Double-wide Pixels (2:1). The 2:1 pixels checkbox is gone from First-Time Document Setup and the monitor, and a choice saved with an earlier version no longer applies.
 
 2.0 (2026-12-16)

@@ -20,7 +20,7 @@ CRT Monitor comes with Aseprite: there is nothing to install, and Aseprite never
 
 - It follows every change to the document, including the stroke being drawn before the mouse button is released, Aseprite's brush preview, pixels being moved, and text being typed.
 - Laced pictures are live too: both phases follow the stroke, alternating every PAL frame with **Flicker** on, or blended with it off.
-- It zooms and pans like Aseprite's Preview window: the wheel and a pinch zoom it, following Aseprite's wheel preferences, any mouse button drags it, and **Center** follows the editor's visible area until a drag turns it off. **Default zoom** shows the whole 2x render again.
+- Pinch and wheel zoom step through 100% → 125% → 150% → 175% → 200%. The percentage beside **Default zoom** shows the current zoom, and pressing the button returns it to 100%, the whole 2x render. The wheel follows Aseprite's preferences, any mouse button drags the view, and **Center** follows the editor's visible area until a drag turns it off.
 - Zooming replaces **2x**, **3x**, and **2x detail**, and **CRT options** dock beside the view instead of opening a window.
 - The monitor's title reads **CRT Monitor Native**.
 
@@ -33,11 +33,12 @@ An Aseprite with the integration defines a global `CRTMonitor` table with `versi
 | API | What it does |
 |---|---|
 | `CRTMonitor.laced` | `true` when `dialog:crtmonitor` plays laced pictures. |
+| `CRTMonitor.zoomLabel` | `true` when `dialog:crtmonitor` can update a zoom readout. |
 | `CRTMonitor.render(image, settings [, palette])` | The helper's `--render` of an image, in process. It renders the one picture it is given and ignores `laced`. |
 | `CRTMonitor.indexed(image [, palette])` | The helper's canonical C64 indices, 16 where transparent, for the extension's clash checks. |
 | `CRTMonitor.palette(settings)` | The helper's `--palette` for `settings.vice`: the 16 display colors as swatches. |
 | `CRTMonitor.source(sprite, frame, settings)` | The picture the live view renders for a frame, with the `settings.exclude` layers left out and visible reference cels drawn as the extension draws them, and whether it is shown without CRT processing and why. For such a frame whose visible reference cels hold more pixels than their place on the canvas, a fourth value: the frame as Aseprite's editor draws it, at a zoom that keeps those pixels, which the view shows instead of an enlarged picture. |
-| `dialog:crtmonitor { id, sprite, frame, width, height, ...settings, exclude, live, refresh, onpaint, center, oncenter }` | The live view. Called again with the same `id`, it reconfigures in place and keeps its zoom and position; `resetZoom = true` returns to the render's size. `live = false` holds the picture until `refresh = true`. `center` turns Center on or off, and `oncenter` receives `{ center = false }` when a drag turns it off. `onpaint` draws the extension's marks over the picture. With `laced`, it splits the picture into its two phases and plays them. |
+| `dialog:crtmonitor { id, sprite, frame, width, height, ...settings, exclude, live, refresh, onpaint, center, oncenter, zoomLabel }` | The live view. Called again with the same `id`, it reconfigures in place and keeps its zoom and position. `resetZoom = true` returns to the render's size. `zoomLabel` names a dialog label that shows the zoom percentage. `live = false` holds the picture until `refresh = true`. `center` turns Center on or off, and `oncenter` receives `{ center = false }` when a drag turns it off. `onpaint` draws the extension's marks over the picture. With `laced`, it splits the picture into its two phases and plays them. |
 | `dialog:column { id, visible }` ... `dialog:endcolumn()` | Widgets stacked in a column beside the previous widget, for the docked CRT options. |
 
 `settings` is what the extension would hand the helper: `emulation` (`"VICE"` or `"MAME"`), `scale`, `trueAspect`, `doubleWidth` for 2:1 pixels, `managedPalette` for a document on the extension's C64 palette, `exclude`, the ids of the layers to leave out (the extension's own annotation layers, such as its clash marks), and either `vice = { model, brightness, contrast, saturation }`, on VICE's resource scales, or `mame = { pixelAspect, curvature, brightness, contrast, saturation }`, rounded to two decimals. A laced VICE picture adds `laced = true` and `lacedFlicker`, the **Flicker** switch: alternate the phases, or show their blend. [The Lua API in Detail](#the-lua-api-in-detail) gives every field's type, default, and error.
@@ -69,7 +70,7 @@ The view renders at the display's backing scale, device pixels per point, so on 
 
 The extension's marks, the clash tints and the cell outline, come from the dialog's `onpaint` and are drawn over the visible part of the picture.
 
-Navigation follows Aseprite's editors: zoom steps from the render's own size to 32 times it, a pinch builds up to the next step, the scroll limits are the editor's, Center is the Preview window's, and the wheel does what Aseprite's wheel preferences choose, of which the view takes only the actions that move it.
+The monitor adds quarter steps between 1× and 2× to Aseprite's editor zoom levels. A pinch builds up to the next step. The scroll limits follow the editor, Center follows the Preview window, and the wheel uses the zoom and scroll actions from Aseprite's wheel preferences.
 
 ### Laced Pictures
 
@@ -474,12 +475,18 @@ void submit(Job job);
 - `render`: without `laced`, or for MAME, `frame` is `renderLikeHelper(source, settings, backing)`. For a laced picture, it splits the source, renders the even phase into `frame` and the odd phase into `second`, and blends them into `blend`.
 - The thread takes the waiting job. For a slow renderer at a backing above 1, it first renders and delivers a draft at backing 1. It then waits up to the idle delay, 150 ms, and skips the full frame when a newer job arrives in that time. Otherwise it renders the full frame. An exception becomes `error`. `deliver` runs on the worker's thread, and the destructor stops and joins it.
 
-`MonitorNavigation` keeps a `render::Zoom zoom` and the picture point under the view's center, in points:
+`MonitorZoom` has the steps `1, 1.25, 1.5, 1.75, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32`, relative to the render's own size. It starts at step index 0 with an internal scale of 1.
+
+- `fromStep(index)` clamps the index to the list and sets the internal scale to that step's scale.
+- `fromScale(scale)` clamps the internal scale to `[1, 32]` and selects the nearest step. At a midpoint it selects the smaller step, so the first pinch step appears once the internal scale passes 1.125.
+- `step()` returns the zero-based index, `scale()` returns its scale, and `internalScale()` returns the accumulated scale used by pinch gestures.
+
+`MonitorNavigation` keeps a `MonitorZoom zoom` and the picture point under the view's center, in points.
 
 - `reset(picture)`: zoom 1, center the picture's middle.
 - `pictureRect(view, picture)`: `x = round(view.w / 2 - center.x * z)`, `y = round(view.h / 2 - center.y * z)`, width and height `max(1, round(picture * z))`, where `z = zoom.scale()`.
 - `zoomAt(zoom, point, view)` keeps the picture point under `point` where it is.
-- `zoomTo(zoom, point, view, picture)`: an internal scale below 1 becomes `Zoom(1, 1)`; a scale above 32 is refused. A new zoom with the same `scale()` is kept without moving, so a pinch builds up in the internal scale until it reaches the next step. Otherwise `zoomAt`, then `clamp`. It returns whether the picture moved.
+- `zoomTo(zoom, point, view, picture)` stores a new zoom at the same step without moving the picture, so a pinch builds up in the internal scale. When the step changes, it calls `zoomAt` followed by `clamp`. It returns whether the step changed.
 - `panBy(delta, picture, view)`: the center moves by `-delta / z`, then `clamp`.
 - `centerOn(point, picture, view)`: center the point, clamp, and return whether the center moved.
 - `picturePoint(spritePoint, sprite, picture)`: scaled by `picture / sprite` on each axis.
@@ -498,15 +505,16 @@ void submit(Job job);
 - A delivered result older than the frame on screen, or one with an error, is dropped; an error is logged. `showFrame` keeps the phases and blend. When the size in points changes, it scales the center by the new size over the old and calls `geometryChanged()`. It ends with `showLaced()`.
 - `showLaced()`: for a laced picture, with Flicker the picture is the first phase and the alternate the second; without it the picture is the blend and there is no alternate. On macOS the native view alternates them. Elsewhere the 20 ms timer toggles which of the two `onPaint` draws, and stops without an alternate.
 - `repaintOverlay()` makes an RGBA surface the size of the visible part of the picture, clears it, and emits `PaintOverlay(GraphicsContext(surface, 1), geometry)` with the widget's font. The geometry is the picture's rectangle relative to that part, with `scaleX` and `scaleY` the picture's size over the size of the extension's render. `geometryChanged()` clamps, repaints the overlay, and invalidates.
+- `ZoomChanged(double scale)` carries the displayed scale after pinch or wheel changes step and after `resetZoom()`.
 - `onSizeHint`: the extension's render size divided by the UI scale, rounded up. `onResize` calls `geometryChanged()` and follows the editor.
 - `onPaint` fills the widget black and draws the picture, or the alternate when it is showing, with nearest sampling into the picture's rectangle converted from points to UI pixels (origin rounded down, far edge rounded up). The overlay goes over it, `SrcOver`. On macOS the first paint creates the native view and connects `ui::beforeDisplayFlip()` to `syncPresenter()`.
 - `syncPresenter()` hides the native view when there is no picture, or the widget is hidden, outside a parented window, or without a native window. Otherwise the clips are the widget's drawable region with `kCutTopWindows`, minus the display's other layers (the software cursor), in device points and intersected with the picture's rectangle. It calls `show` with the window's native handle, the picture, the alternate, both rectangles, the overlay, and the clips.
 - Input:
   - Any mouse button drags the picture, with the mouse captured. A drag that moves the picture turns Center off and emits `CenterChanged(false)`.
   - The wheel's action is chosen as `StateWithWheelBehavior::onMouseWheel` chooses it: the Zoom quick tool zooms; with customized wheel shortcuts, their action, or a vertical scroll for a precise wheel without "zoom with slide"; Alt does nothing here (colors); with "zoom with wheel" and a plain wheel, Ctrl does nothing here (brush, frame), a horizontal delta or Shift scrolls across, and anything else zooms; with "zoom with slide" and a precise wheel, Ctrl does nothing, a mostly horizontal delta scrolls across, Shift scrolls down, and anything else zooms; otherwise Ctrl zooms and anything else scrolls, across for a horizontal delta or Shift.
-  - Zooming steps `Zoom::fromLinearScale(linearScale - dz)`, with a precise `dz` scaled by 1/1.5 and limited to ±1. It centers on the pointer, or on the view's middle with "zoom from center with wheel".
+  - Wheel zoom uses `MonitorZoom::fromStep(step - int(dz))`. Scale a precise `dz` by 1/1.5 and clamp it to ±1 before converting it to an integer. The zoom anchors to the pointer, or to the view's middle with "zoom from center with wheel".
   - A plain wheel scrolls a tenth of the widget's size per notch.
-  - A pinch zooms to `Zoom::fromScale(s + s * magnification)`, where `s` is the internal scale.
+  - A pinch zooms to `MonitorZoom::fromScale(s + s * magnification)`, where `s` is the internal scale. It uses the same anchor rule as wheel zoom.
   - The cursor is the scroll cursor while dragging and the arrow otherwise.
 - Center follows `PreviewEditorWindow`: with Center on, the view centers on the exact middle of the editor's `getVisibleSpriteBounds()` minus its `mainTilePosition()`, mapped to picture points. It does so when the source editor scrolls or changes frame or layer, when the view resizes, and when Center turns on.
 
@@ -569,6 +577,7 @@ An image argument becomes the pixels the extension would save as the helper's in
 - An `id` the dialog already holds must be a `MonitorView`, otherwise it raises `Given id="<id>" belongs to another widget`. That view is reconfigured; then `resetZoom = true` resets its zoom, and a given `center` sets Center. The method returns the dialog.
 - A new view needs `sprite`, otherwise it raises `CRT monitor requires a sprite`. Its source editor is the active editor when it shows the sprite's document. It is configured with `refresh = true`, and a given `center` sets Center.
 - `oncenter`, through the dialog's usual signal connection, gets an event whose `center` is `false` when a drag turns Center off.
+- `zoomLabel` is an optional string on creation. Connect `ZoomChanged` to look up that label by id and set its text to the scale times 100 followed by `%`. Set the widget text directly so updating the readout preserves the view's bounds and zoom anchor. The extension adds the label beside **Default zoom**, initially `100%`, when `CRTMonitor.zoomLabel` is true.
 - `onpaint` gets an event with `context`, a `GraphicsContext` over the visible part of the picture, and `viewport = { x, y, width, height, sourceX = 0, sourceY = 0, scaleX, scaleY }`, which maps the extension's render pixels to context pixels.
 - The view is added to the dialog as any widget is (`Dialog_add_widget`).
 
@@ -679,10 +688,12 @@ None of these checks opens a window. All of them pass for the private implementa
   - a 600 x 400 picture opens centered in an 800 x 500 view at (100, 50);
   - zooming to 2x keeps the point under the pointer;
   - the zoomed picture pans until a corner reaches the view's center, at (400, 250) and (-800, -550);
-  - zoom 1 is the farthest out;
-  - 5% pinch steps reach 2x in fewer than 20 steps;
+  - accumulated pinch scale crosses from 1× to 1.25× just above 1.125;
+  - pinching to zoom out at 1× keeps both scales at 1;
+  - repeated 5% pinch increments pass through 1.25×, 1.5×, 1.75×, and 2×;
   - the zoomed picture pans, and zooming back out returns to the render's size;
-  - zoom stops at 32;
+  - wheel zoom steps through 1× → 1.25× → 1.5× → 1.75× → 2× → 3×;
+  - zoom stops at 32× and further pinch magnification does not accumulate;
   - a fitting picture pans, to (80, 40), until its corner reaches the view's center at (300, 200);
   - a 200 x 100 picture in a 600 x 400 view stops at (400, 300) and (0, 0);
   - a canvas point maps into the picture;
@@ -721,8 +732,9 @@ Each case opens the monitor live and checks:
 
 Then, with `CRTMonitor` set to `nil`, **Refresh** takes the helper's path, and the case checks:
 
-- its title starts with `CRT Monitor v`, it keeps **2x**, **3x**, and **2x detail**, and it has no Center;
+- its title starts with `CRT Monitor v`. It opens with a 100% readout beside **Default zoom**, keeps **2x**, **3x**, and **2x detail**, and has no **Center**;
 - Document Info matches the live one, except that `2x render, zoomable` reads `2x detail, 2x render`;
+- wheel zoom reaches 125% using the cached render. A same-size refresh keeps the zoom. At both output sizes, exporting at 125% produces the same PNG dimensions and pixels as exporting at 100%;
 - an unprocessed frame runs no helper either, and its preview equals the live source resized nearest-neighbor to `rawPreviewSize`;
 - a processed frame runs the helper once, and the live source equals the helper's input PNG exactly;
 - the render has the helper's size and matches within the tolerance in [The Contract](#the-contract-crtmonitor-version-1);
@@ -796,7 +808,7 @@ Without a window Aseprite grants scripts everything without asking, so these nee
 
 - opening the monitor never asks for permission;
 - the live view follows strokes, the brush preview, moved pixels, and typed text;
-- zoom, pan, and Center feel like the Preview window's;
+- using pinch or wheel zoom from **Default zoom** steps through 125%, 150%, 175%, and 200%. The percentage updates beside the button and returns to 100% when pressed. Panning and Center feel like they do in the Preview window;
 - a laced picture flickers evenly, and Flicker switches at once;
 - the CRT options dock;
 - **Add Extension** with a CRT Monitor package shows the alert;

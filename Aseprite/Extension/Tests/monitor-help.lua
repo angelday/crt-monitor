@@ -42,6 +42,7 @@ for _, personal in ipairs({ false, true }) do
     assert(#windows == 2 and not info.closed)
     local help = windows[2]
     assert(help.title == helpTitle and help.rows['2x detail'] and help.rows['CRT options'])
+    assert(help.rows['Default zoom'] and help.rows['2x / 3x'])
     assert((help.rows.Clashes ~= nil) == (mode == 'VICE' and not isLaced))
     assert((help.rows.Flicker ~= nil) == isLaced)
     local available = {

@@ -12,14 +12,14 @@ body {
 }
 
 h1 {
-  font-size: 2rem;
-  line-height: 1.2;
+  font-size: clamp(2.75rem, 7vw, 4rem);
+  line-height: 1.05;
 }
 
 h2 {
-  margin-top: 32px;
-  font-size: 1.2rem;
-  line-height: 1.4;
+  margin-top: 48px;
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+  line-height: 1.1;
 }
 
 a {

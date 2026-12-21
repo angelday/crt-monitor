@@ -28,12 +28,13 @@ const screenshots = [
   {id: "metal-slug-tank", name: "metal-slug-tank.png", pixelAspect: "neo-geo", output: "2x"},
   {id: "metal-slug-boat", name: "metal-slug-boat.png", pixelAspect: "neo-geo", output: "2x"},
   {id: "zelda-title", name: "zelda-title.png", pixelAspect: "snes", output: "2x"},
-  {id: "zelda-dungeon", name: "zelda-dungeon.png", pixelAspect: "snes", output: "2x"},
-  {id: "deluxe", name: "zelda-bridge.png", pixelAspect: "snes", output: "2x"}
+  {id: "deluxe", name: "zelda-bridge.png", pixelAspect: "snes", output: "2x"},
+  {id: "beast-title", name: "shadow-of-the-beast-title.png", pixelAspect: "amiga-pal", output: "2x"},
+  {id: "beast-enemies", name: "shadow-of-the-beast-enemies.png", pixelAspect: "amiga-pal", output: "2x"}
 ];
 const images = [...stillImages, ...phaseImages, ...paletteImages.map(image => image.name), ...screenshots.map(image => image.name)];
 const swatches = paletteImages.flatMap(image => ["input", "normalized"].map(kind => `palettes/${image.name.slice(0, -4)}-${kind}.png`));
-const assets = [...images, ...swatches];
+const assets = [...images, ...swatches, "pan-images.js"];
 await mkdir(output, {recursive: true});
 function command(name, args, cwd) {
   const result = spawnSync(name, args, {cwd, encoding: "utf8"});
@@ -107,19 +108,20 @@ try {
             await page.goto(origin + "/crt-monitor/examples/");
             await page.waitForFunction(() => [...document.querySelectorAll("crt-monitor")].every(element => element.state.status === "ready"));
             assert.deepEqual(runtimeRequests, ["/crt-monitor/style.css", "/crt-monitor/assets/crt-monitor.js"], "The example must load only the self-contained bundle before test oracles");
-            const inputs = await page.evaluate(() => [...document.querySelectorAll("main > section:not(#palette-comparison)")].map(example => {
-              const [input, output] = example.querySelectorAll(":scope > section");
+            const inputs = await page.evaluate(() => [...document.querySelectorAll("main > section:not(.comparison-section)")].map(example => {
+              const sections = [...example.querySelectorAll(":scope > section")];
+              const output = sections.find(section => section.querySelector("h3")?.textContent === "Output");
+              const inputs = sections.slice(0, sections.indexOf(output));
               const layout = output.querySelector(".example-layout");
-              if (input?.querySelector("h3")?.textContent !== "Input RGB" || output?.querySelector("h3")?.textContent !== "Output") throw Error("Expected Input RGB then Output sections");
-              if (!layout.querySelector(":scope > .example-code pre code") || input.querySelector("pre") || !output.querySelector("crt-monitor")) throw Error("Code must follow the output images");
-              return [...input.querySelectorAll("img")].map(image => {
+              if (!inputs.length || !inputs.every(input => input.querySelector("h3")?.textContent.startsWith("RGB input"))) throw Error("Expected input sections before Output");
+              if (!layout.querySelector(":scope > .example-code pre code") || inputs.some(input => input.querySelector("pre")) || !output.querySelector("crt-monitor")) throw Error("Code must follow the output images");
+              return inputs.flatMap(input => [...input.querySelectorAll("img")]).map(image => {
                 if (!image.complete || image.naturalWidth !== Number(image.getAttribute("width")) || image.naturalHeight !== Number(image.getAttribute("height"))) throw Error("Input PNG failed to load");
                 return image.getAttribute("src");
               });
             }));
             assert.deepEqual(inputs, [
-              ["129117.png"], phaseImages,
-              screenshots.slice(0, 3).map(image => image.name), screenshots.slice(3).map(image => image.name)
+              ["129117.png"], phaseImages
             ]);
             // Compares an element CRT-Geom Deluxe draws a picture in its own colors with the CPU renderer: readback
             // exactly, and the canvas's device pixels exactly or, drawn with WebGL, within the tolerance.
@@ -156,21 +158,21 @@ try {
               }
               return frames;
             }, screenshots);
-            assert.deepEqual(ownColors.map(frame => [frame.width, frame.height]), [[655, 448], [655, 448], [655, 448], [586, 448], [586, 448], [586, 448]],
-              "Neo Geo screenshots have 45/44 pixels and SNES screenshots 8/7 pixels, all at 2x");
+            assert.deepEqual(ownColors.map(frame => [frame.width, frame.height]), [[655, 448], [655, 448], [655, 448], [586, 448], [586, 448], [666, 400], [666, 400]],
+              "Neo Geo, SNES, and PAL Amiga screenshots must retain their corrected 2x render dimensions");
             const paletteComparison = await page.evaluate(async images => {
               const api = await import("/Web/test/api.js");
               const section = document.querySelectorAll("main > section")[2];
               if (section.id !== "palette-comparison") throw Error("Palette comparison must follow the other C64 examples");
-              const rows = [...section.querySelectorAll("tbody tr")];
+              const rows = [...section.querySelectorAll(".comparison-images")];
               if (rows.length !== images.length) throw Error("Expected one row per palette image");
               const frames = [];
               for (const [index, image] of images.entries()) {
-                const row = rows[index], input = row.children[1].querySelector("img"), normalized = row.children[2].querySelector("crt-monitor");
-                if (row.querySelector("th").textContent !== image.title || input.getAttribute("src") !== image.name || normalized.getAttribute("src") !== image.name) throw Error("Palette row source/title mismatch");
+                const row = rows[index], input = row.children[0].querySelector("img"), normalized = row.children[1].querySelector("crt-monitor");
+                if (row.closest("tbody").querySelector("th").textContent !== image.title || input.getAttribute("src") !== image.name || normalized.getAttribute("src") !== image.name) throw Error("Palette row source/title mismatch");
                 if (!input.complete || input.naturalWidth !== image.width || input.naturalHeight !== image.height) throw Error("Palette input failed to load");
                 const bounds = input.getBoundingClientRect();
-                if (bounds.width !== image.width * 2 || bounds.height !== image.height * 2) throw Error("Palette input must display at 2x");
+                if (bounds.width !== image.width * 1.5 || bounds.height !== image.height * 1.5) throw Error("Palette input must display at 150%");
                 const prepared = await api.preparePNG(await (await fetch(image.name)).blob());
                 if (prepared.sourcePaletteRecognition.kind !== (image.palette ? "known" : "inferred") || (image.palette && !prepared.sourcePaletteRecognition.paletteIDs.includes(image.palette))) throw Error("Unexpected palette recognition for " + image.name);
                 await normalized.ready;
@@ -191,7 +193,7 @@ try {
                   reference.render(prepared.accept().indexedImage, {output: "2x"});
                   const expected = reference.readback(), normalizedFrame = normalized.readback();
                   const normalizedBounds = normalized.canvas.getBoundingClientRect();
-                  if (normalizedFrame.width !== expected.width || normalizedFrame.height !== expected.height || normalizedBounds.width !== expected.width || normalizedBounds.height !== expected.height) throw Error("Normalized column must retain corrected 2x dimensions");
+                  if (normalizedFrame.width !== expected.width || normalizedFrame.height !== expected.height || normalizedBounds.width !== expected.width * 0.75 || normalizedBounds.height !== expected.height * 0.75) throw Error("Normalized column must retain corrected 2x render dimensions at 150% presentation size");
                   if (normalizedFrame.rgba.length !== expected.rgba.length || normalizedFrame.rgba.some((value, i) => value !== expected.rgba[i])) throw Error("Normalized column differs from default CRT rendering");
                   const normalizedHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", normalizedFrame.rgba))].map(value => value.toString(16).padStart(2, "0")).join("");
                   frames.push({name: image.name, palette: image.palette, width: normalizedFrame.width, height: normalizedFrame.height, sha256: normalizedHash});
@@ -234,6 +236,30 @@ try {
               return frames;
             }, stillImages);
             assert.equal(frames.length, 1);
+            // A drag pans the page's crop without activating the component's inspector.
+            for (const viewport of [page.locator("#screenshots .pan-image").first(), page.locator("#deluxe button.artwork")]) {
+              await viewport.scrollIntoViewIfNeeded();
+              await viewport.evaluate(element => {
+                element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
+                element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+              });
+              const bounds = await viewport.boundingBox();
+              const before = await viewport.evaluate(element => [element.scrollLeft, element.scrollTop]);
+              await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+              await page.mouse.down();
+              await page.mouse.move(bounds.x + bounds.width / 2 + 40, bounds.y + bounds.height / 2 + 30, {steps: 6});
+              await page.mouse.up();
+              assert.ok(await viewport.evaluate((element, before) => Math.abs(element.scrollLeft - before[0] + 40) < 2 && Math.abs(element.scrollTop - before[1] + 30) < 2 && element.getAttribute("aria-expanded") !== "true" && !element.hasAttribute("data-dragging"), before), "Dragging must pan the crop without opening CRT controls");
+              await viewport.focus();
+              await viewport.press("Home");
+              await viewport.press("ArrowRight");
+              assert.ok(await viewport.evaluate(element => element.scrollLeft >= 31 && element.scrollTop === 0), "Cropped images must support keyboard panning");
+            }
+            assert.ok(await page.locator("#screenshots .comparison-images").evaluateAll(rows => rows.every(row => {
+              const input = row.querySelector(".pan-image"), output = row.querySelector("crt-monitor").shadowRoot.querySelector('[part~="artwork"]');
+              const ratio = element => [element.scrollLeft / (element.scrollWidth - element.clientWidth), element.scrollTop / (element.scrollHeight - element.clientHeight)];
+              return ratio(input).every((value, index) => Math.abs(value - ratio(output)[index]) < .02);
+            })), "Input and CRT crops must follow the same relative position after mouse and keyboard panning");
             const inspectors = [];
             assert.equal(await page.locator("main form").count(), 0, "Standalone control forms are removed");
             assert.ok(await page.locator("crt-monitor").evaluateAll(elements => elements.every(element => element.hasAttribute("inspector"))));
@@ -334,30 +360,38 @@ try {
               return bounds.width <= 640 && Math.abs(bounds.width / bounds.height - canvas.width / canvas.height) < 0.01 && getComputedStyle(canvas).imageRendering === "pixelated";
             }), "Intent must display at 2x with crisp square pixels");
             assert.ok(await page.evaluate(() => document.querySelector("#laced").state.display.animating), "Laced playback must continue alongside intent");
-            assert.equal(await page.locator("section pre code").count(), 5);
+            assert.equal(await page.locator("section pre code").count(), 4);
             assert.deepEqual(await page.locator("main > section > h2").allTextContents(), [
-              "1. C64 art", "2. Laced C64 art", "3. C64 palette normalization", "4. Arcade screenshots",
-              "5. Console screenshots"
+              "C64 artwork", "Interlaced C64 artwork", "C64 palette normalization", "Arcade and 16-bit artwork"
             ]);
             assert.ok(await page.locator("#laced").getAttribute("src-a"));
             assert.ok(await page.locator("#laced").getAttribute("src-b"));
-            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 5 && layouts.every(layout => {
+            assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 3 && layouts.every(layout => {
               const images = layout.querySelector("crt-monitor").canvas.getBoundingClientRect();
               const code = layout.querySelector("pre").getBoundingClientRect();
-              return code.top >= images.bottom && Math.abs(code.left - images.left) < 1;
-            })), "Each code example must follow its output images on desktop");
+              return (layout.classList.contains("code-first") ? code.bottom <= images.top : code.top >= images.bottom) && Math.abs(code.left - images.left) < 1;
+            })), "Code examples must follow their specified order on desktop");
             if (index === 0 && density === 1) await page.screenshot({path: resolve(output, engine + "-desktop.png"), fullPage: true});
             await page.setViewportSize({width: 390, height: 844});
             assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.every(layout => {
               const images = layout.querySelector(":scope > .example-images").getBoundingClientRect();
               const code = layout.querySelector(":scope > .example-code").getBoundingClientRect();
-              return code.top >= images.bottom && Math.abs(code.left - images.left) < 1;
-            })), "Code examples must stack below the images on mobile");
-            assert.ok(await page.locator("#palette-comparison").evaluate(section => {
-              const scroller = section.querySelector(".table-scroll");
-              const images = [...section.querySelectorAll("img")];
-              return scroller.scrollWidth > scroller.clientWidth && images.every(image => image.getBoundingClientRect().width === image.naturalWidth * 2) && [...section.querySelectorAll("crt-monitor")].every(display => display.canvas.getBoundingClientRect().width === display.readback().width);
-            }), "Palette table must scroll on mobile while retaining 2x input, CRT rendering, and swatches");
+              return (layout.classList.contains("code-first") ? code.bottom <= images.top : code.top >= images.bottom) && Math.abs(code.left - images.left) < 1;
+            })), "Code examples must retain their specified order on mobile");
+            assert.ok(await page.locator(".comparison-section").evaluateAll(sections => sections.every(section => {
+              const scroller = section.querySelector(".comparison-examples");
+              const rows = [...scroller.querySelectorAll(".comparison-images")];
+              return scroller.scrollWidth > scroller.clientWidth && rows.every(row => {
+                const input = row.querySelector("td img"), display = row.querySelector("crt-monitor");
+                const inputWidth = input.getBoundingClientRect().width, outputWidth = display.canvas.getBoundingClientRect().width;
+                const swatches = [...row.querySelectorAll("td p img")];
+                if (section.id === "screenshots") {
+                  const viewport = input.parentElement, artwork = display.shadowRoot.querySelector('[part~="artwork"]');
+                  return viewport.hasAttribute("data-pan-ready") && artwork.hasAttribute("data-pan-ready") && Math.abs(inputWidth - input.naturalWidth * 2.5) < 1 && Math.abs(outputWidth - display.readback().width * 1.25) < 1 && Math.abs(viewport.clientWidth - inputWidth * .6) < 1 && Math.abs(artwork.clientWidth - outputWidth * .6) < 1 && Math.abs(viewport.clientHeight - input.naturalHeight * 1.5) < 1 && Math.abs(artwork.clientHeight - display.readback().height * .75) < 1;
+                }
+                return Math.abs(inputWidth - input.naturalWidth * 1.5) < 1 && Math.abs(outputWidth - display.readback().width * 0.75) < 1 && swatches.every((image, index) => Math.abs(image.getBoundingClientRect().width - (index === 0 ? inputWidth : outputWidth) / 2) < 1);
+              });
+            })), "Comparison tables must scroll on mobile, retain their presentation and crop sizes, and show swatches at half their image widths");
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Mobile page overflows horizontally");
             assert.ok(await page.evaluate(() => {
               const canvas = document.querySelector("#intent").canvas, bounds = canvas.getBoundingClientRect();

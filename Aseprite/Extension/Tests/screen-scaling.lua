@@ -113,6 +113,7 @@ open(2, 1, { 1, 1, 1 }, { blocked = true })
 assert(exitCount == 0 and table.concat(alerts[3].text, ' '):find('Quit and reopen Aseprite'))
 
 local monitor = assert(source:match('\nshowRenderedImage = function.-\nend\n'))
-assert(monitor:find('autoscaling = false,', 1, true))
+local canvas = assert(source:match('\nfunction dialogs%.addPreviewCanvas.-\nend\n'))
+assert(monitor:find('dialogs.addPreviewCanvas', 1, true) and canvas:find('autoscaling = false,', 1, true))
 assert(not monitor:find('ScreenScaling') and not monitor:find('screen_scaling'))
 print('Screen scaling checks passed: default pair, Why?, Set, dismissing the restart prompt, restart, canceled quit, and saved profiles.')

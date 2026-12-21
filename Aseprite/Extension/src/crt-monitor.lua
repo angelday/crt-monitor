@@ -2016,7 +2016,7 @@ showExportDialog = function(rendered)
   dialog:label { text = "Rendered PNG" }
   dialog:newrow()
   dialog:label { text = lacedPicture and "Saves both phases blended, including CRT effects and scaling."
-      or "Saves the current monitor image, including CRT effects and scaling." }
+      or "Saves the full render at its output size, including CRT effects." }
   dialog:newrow()
   dialog:label { text = (mame or lacedPicture) and "Excludes the brush preview and detail crop."
       or "Excludes the brush preview, clash marks, and detail crop." }
@@ -3131,7 +3131,8 @@ local function showMonitorHelp()
     row("Default zoom", "Show the whole 2x render. Zoom and drag as in Aseprite's Preview.")
     row("Center", "Follow the editor's view, as the Preview's Center does. Dragging turns it off.")
   else
-    row("2x / 3x", "Set the preview and PNG size.")
+    row("2x / 3x", "Set the render and PNG size.")
+    row("Default zoom", "Return the preview to 100%. Pinch or use the wheel to zoom, and drag to pan.")
     row("2x detail", "Zoom in around the pointer.")
   end
   row("CRT options", (liveMonitor and "Show or hide controls for " or "Adjust ")
@@ -3324,6 +3325,8 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   local state = dialogs.previewState
   local reuse = liveView and dialogs.preview ~= nil and state ~= nil and state.live and not previewLayoutChanged
       and (onRefresh ~= nil) == (state.onRefresh ~= nil)
+  local zoom = not liveView and dialogs.preview and state and state.sprite == sprite
+      and not previewLayoutChanged and state.zoom or nil
   if dialogs.preview and not reuse then
     previousBounds = dialogs.preview.bounds
     previewDialogsBeingReplaced[dialogs.preview] = true
@@ -3349,7 +3352,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   local cellGeometry = dialogs.detailPreview
   -- What the window's callbacks read, so a live monitor can update in place.
   if not reuse then
-    state = { live = liveView }
+    state = { live = liveView, sprite = sprite, zoom = zoom }
     dialogs.previewState = state
   end
   state.rendered, state.cellGeometry, state.onRefresh = rendered, cellGeometry, onRefresh
@@ -3369,11 +3372,15 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     if state.dockedOptions then live.showCRTOptions(dialog) end
     dialog:repaint()
   else
+    local zoomLabel = liveView and onRefresh and CRTMonitor.zoomLabel == true and "zoom_level" or nil
+    local addZoomControls
     dialog = Dialog {
       -- The live view, in an Aseprite with the native integration.
       title = (liveView and "CRT Monitor Native v" or "CRT Monitor v") .. extensionVersion
           .. (angeldayFeatures and " angelday" or ""),
       resizeable = true,
+      -- Updating the stock zoom readout keeps a manually resized window in place.
+      autofit = not liveView and 0 or nil,
       onclose = function()
         local wasReplaced = previewDialogsBeingReplaced[dialog]
         previewDialogsBeingReplaced[dialog] = nil
@@ -3408,6 +3415,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
         live.centerOff[spriteId] = not event.center or nil
         dialog:modify { id = "center", selected = event.center }
       end
+      options.zoomLabel = zoomLabel
       dialog:crtmonitor(options)
       -- CRT options docked beside the view; an open CRT options window gives
       -- way to them.
@@ -3420,22 +3428,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
       dialog:endcolumn()
       state.dockedOptions = true
     else
-      dialog:canvas {
-        width = previewWidth,
-        height = previewHeight,
-        autoscaling = false,
-        hexpand = false,
-        vexpand = false,
-        onpaint = function(event)
-          local context = event.context
-          context.color = Color { r = 0, g = 0, b = 0, a = 255 }
-          context:fillRect(Rectangle(0, 0, previewWidth, previewHeight))
-          context:drawImage(laced.monitorImage(rendered), 0, 0)
-          paintLayerTints(context, cellGeometry)
-          paintTargetCell(context, cellGeometry)
-          paintPreviewCursor(context, sourceWidth, inputHeight, rendered.width, rendered.height)
-        end
-      }
+      addZoomControls = dialogs.addPreviewCanvas(dialog, state, previewWidth, previewHeight)
     end
 
     -- A laced intent has no bitmap checks, so no detected background either.
@@ -3475,6 +3468,10 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     end
 
     dialog:newrow()
+    if addZoomControls then
+      addZoomControls()
+      dialog:newrow()
+    end
     if onRefresh then
       local function refreshRenderedPreview()
         onRefresh()
@@ -3490,6 +3487,9 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
             dialog:crtmonitor(options)
           end
         }
+        if zoomLabel then
+          dialog:samerow():label { id = zoomLabel, text = "100%", hexpand = false }
+        end
       else
         dialog:button {
           text = "2x",
@@ -3679,6 +3679,112 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     if not laced.timer.isRunning then laced.timer:start() end
   elseif laced.timer.isRunning then
     laced.timer:stop()
+  end
+end
+
+-- The stock preview uses the same zoom steps as the native view. Its canvas
+-- draws the cached render at a different size without changing the image.
+function dialogs.addPreviewCanvas(dialog, state, width, height)
+  local steps = { 1, 1.25, 1.5, 1.75, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32 }
+  local image = state.rendered
+  local zoom = state.zoom or { step = 1, pinchScale = 1, x = image.width / 2, y = image.height / 2 }
+  state.zoom = zoom
+  local viewWidth, viewHeight = width, height
+  local dragX, dragY
+  -- Older Aseprite dialogs can show the readout in the reset button itself.
+  local separateZoomLabel = type(dialog.samerow) == "function"
+
+  local function zoomText()
+    local percent = string.format("%d%%", steps[zoom.step] * 100)
+    return separateZoomLabel and percent or "Default zoom (" .. percent .. ")"
+  end
+
+  local function setStep(step, event)
+    if step == zoom.step then return end
+    local oldScale, newScale = steps[zoom.step], steps[step]
+    local x, y = event.x - viewWidth / 2, event.y - viewHeight / 2
+    zoom.x = zoom.x + x / oldScale - x / newScale
+    zoom.y = zoom.y + y / oldScale - y / newScale
+    zoom.step = step
+    dialog:modify { id = "zoom_level", text = zoomText() }
+    dialog:repaint()
+  end
+
+  local function clampCenter(center, view, picture, scale)
+    local half = view / (2 * scale)
+    if picture > half then return math.max(0, math.min(picture, center)) end
+    return math.max(picture - half, math.min(half, center))
+  end
+
+  dialog:canvas {
+    width = width,
+    height = height,
+    autoscaling = false,
+    hexpand = false,
+    vexpand = false,
+    onpaint = function(event)
+      local context = event.context
+      viewWidth, viewHeight = context.width, context.height
+      local scale = steps[zoom.step]
+      zoom.x = clampCenter(zoom.x, viewWidth, image.width, scale)
+      zoom.y = clampCenter(zoom.y, viewHeight, image.height, scale)
+      local x = math.floor(viewWidth / 2 - zoom.x * scale + 0.5)
+      local y = math.floor(viewHeight / 2 - zoom.y * scale + 0.5)
+      local w, h = math.floor(image.width * scale + 0.5), math.floor(image.height * scale + 0.5)
+      local viewport = {
+        x = x, y = y, width = w, height = h, sourceX = 0, sourceY = 0,
+        scaleX = w / image.width, scaleY = h / image.height
+      }
+      context.color = Color { r = 0, g = 0, b = 0, a = 255 }
+      context:fillRect(Rectangle(0, 0, viewWidth, viewHeight))
+      local shown = laced.monitorImage(image)
+      context:drawImage(shown, shown.bounds, Rectangle(x, y, w, h))
+      paintLayerTints(context, state.cellGeometry, viewport)
+      paintTargetCell(context, state.cellGeometry, viewport)
+      paintPreviewCursor(context, state.sourceWidth, state.sourceHeight, image.width, image.height, viewport)
+    end,
+    onwheel = function(event)
+      if event.deltaY == 0 then return end
+      local step = math.max(1, math.min(#steps, zoom.step + (event.deltaY < 0 and 1 or -1)))
+      zoom.pinchScale = steps[step]
+      setStep(step, event)
+    end,
+    ontouchmagnify = function(event)
+      zoom.pinchScale = math.max(steps[1], math.min(steps[#steps], zoom.pinchScale * (1 + event.magnification)))
+      local step = 1
+      while step < #steps and zoom.pinchScale > (steps[step] + steps[step + 1]) / 2 do
+        step = step + 1
+      end
+      setStep(step, event)
+    end,
+    onmousedown = function(event) dragX, dragY = event.x, event.y end,
+    onmousemove = function(event)
+      if not dragX or (dragX == event.x and dragY == event.y) then return end
+      local scale = steps[zoom.step]
+      zoom.x = zoom.x - (event.x - dragX) / scale
+      zoom.y = zoom.y - (event.y - dragY) / scale
+      dragX, dragY = event.x, event.y
+      dialog:repaint()
+    end,
+    onmouseup = function() dragX, dragY = nil, nil end
+  }
+
+  return function()
+    dialog:button {
+      id = not separateZoomLabel and "zoom_level" or nil,
+      text = separateZoomLabel and "Default zoom" or zoomText(),
+      hexpand = false,
+      onclick = function()
+        local changed = zoom.step ~= 1
+        zoom.step, zoom.pinchScale = 1, 1
+        zoom.x, zoom.y = image.width / 2, image.height / 2
+        if changed then dialog:modify { id = "zoom_level", text = zoomText() } end
+        dialog:repaint()
+      end
+    }
+    if separateZoomLabel then
+      dialog:samerow():label { id = "zoom_level", text = zoomText(), hexpand = false }
+    end
   end
 end
 

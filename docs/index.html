@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="CRT Monitor: a web component, an Aseprite extension, and a browser extension for viewing pixel art through a CRT filter. Built on CRTDisplayKit.">
+  <meta name="description" content="CRT Monitor: a web component, an Aseprite extension, and a browser extension for viewing artwork through a CRT filter. Built on CRTDisplayKit.">
   <title>CRT Monitor</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="assets/crt-monitor.js"></script>
@@ -11,48 +11,56 @@
 <body>
   <main>
     <h1>CRT Monitor</h1>
-    <p>Built on <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, CRT Monitor liberates the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> so you can create and enjoy pixel art in a simple, accessible way.</p>
-    <p>It is:</p>
+    <p>Built on <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, CRT Monitor uses the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display.</p>
+    <p>Available as:</p>
     <ul>
       <li>a <a href="#web">web component</a> for displaying artwork on a webpage</li>
-      <li>an <a href="#aseprite">Aseprite extension</a> for authoring pixel art and previewing your work directly in the app</li>
-      <li>a <a href="#browser">browser extension</a> that automatically displays retro artwork with a CRT effect on popular sites such as MobyGames and Lemon64</li>
+      <li>an <a href="#aseprite">Aseprite extension</a> for creating artwork and previewing your work directly in the app</li>
+      <li>a <a href="#browser">browser extension</a> that automatically displays artwork with a CRT effect on popular sites such as MobyGames and Lemon64</li>
     </ul>
 
     <section aria-labelledby="web">
       <h2 id="web">Web component</h2>
       <figure>
-        <crt-monitor src="examples/129117.png" inspector alt="C64 scene artwork of an eagle and a cobra rendered with VICE's PAL CRT emulation">
-          <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Original C64 scene artwork of an eagle and a cobra">
+        <crt-monitor src="examples/129117.png" inspector alt="Artwork from the C64 scene, depicting an eagle and a cobra, rendered with VICE's PAL CRT emulation">
+          <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Original artwork from the C64 scene depicting an eagle and a cobra">
         </crt-monitor>
-        <figcaption>C64 artwork is remapped to the C64's color palette and rendered in real time with the VICE emulator's CRT engine. Click the artwork to show the CRT color controls.</figcaption>
+        <figcaption>C64 artwork is remapped to the C64's color palette and rendered in real time with the VICE emulator's CRT engine. Click to show the CRT color controls.</figcaption>
       </figure>
       <pre><code>&lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;
 &lt;crt-monitor src="129117.png" inspector&gt;&lt;/crt-monitor&gt;</code></pre>
-      <p><a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component documentation</a> and <a href="examples/">Examples page</a></p>
+      <p>Look at <a href="examples/">example uses</a> or read the <a href="https://github.com/angelday/crt-monitor/tree/main/Web">web component documentation</a>.</p>
     </section>
 
     <section aria-labelledby="aseprite">
       <h2 id="aseprite">CRT Monitor for Aseprite</h2>
-      <p>macOS, Linux, and Windows.</p>
-      <p>Every edit is rendered after a short delay. Brush strokes aren't composited into the CRT view live, so you only see the CRT-rendered result after placing a pixel or finishing a stroke. This is a limitation of Aseprite's standard extension system.</p>
-      <p><a href="https://github.com/angelday/crt-monitor/tree/main/Aseprite/Extension">Aseprite extension documentation</a></p>
+      <p>Preview your artwork in a CRT view while you edit in Aseprite. Each edit appears after a short delay: the view updates after you place a pixel or finish a brush stroke. It does not show strokes as you draw them, a limitation of Aseprite's standard extension system.</p>
+      <p>Available for macOS, Windows, and Linux.</p>
+      <p><a href="https://angelday.itch.io/commodore-64-crt-monitor">Get it from itch.io</a> or <a href="https://github.com/angelday/crt-monitor/tree/main/Aseprite/Extension">browse the source code</a></p>
+    </section>
+
+    <section aria-labelledby="aseprite-native">
+      <h2 id="aseprite-native">CRT Monitor for Aseprite – Native integration</h2>
+      <p>When built directly into Aseprite, CRT Monitor previews your artwork in real time, including brush strokes before you release the mouse button. This requires a patched build of Aseprite.</p>
+      <p>Currently available for macOS.</p>
+      <p>The integration specification explains how to patch and build Aseprite yourself.</p>
+      <p><a href="https://github.com/angelday/crt-monitor/blob/main/Aseprite/NATIVE-INTEGRATION.md">Read the native integration specification</a></p>
     </section>
 
     <section aria-labelledby="browser">
       <h2 id="browser">Browser extension</h2>
-      <p>See C64 artwork with proper colors and CRT rendering while browsing C64GFX, CSDb, MobyGames, and Lemon64. The extension currently supports Safari on macOS.</p>
+      <p>View C64 artwork with the C64's colors and CRT rendering while browsing C64GFX, CSDb, MobyGames, and Lemon64. The extension currently supports Safari on macOS.</p>
       <p><a href="https://github.com/angelday/crt-monitor/tree/main/Browser">Browser extension documentation</a></p>
     </section>
 
     <section aria-labelledby="displaykit">
       <h2 id="displaykit">Built on CRTDisplayKit</h2>
-      <p>All three use <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, a clean interface for processing pixel art and displaying it with a CRT filter. It handles rendering, C64 color mapping, palettes, and display settings.</p>
+      <p>Every version uses <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, the shared engine for displaying artwork with a CRT effect. It supports VICE's PAL CRT emulation and MAME's CRT-Geom Deluxe renderer, and handles C64 color mapping, palettes, and display settings.</p>
     </section>
 
     <footer>
       <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
-      <p>Rendering based on VICE and the CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS from MAME. Example artwork belongs to its respective owners.</p>
+      <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
     </footer>
   </main>
 </body>
