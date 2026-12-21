@@ -13,7 +13,7 @@
       max-width: none;
     }
 
-    main > * {
+    main>* {
       max-width: 640px;
       margin-inline: auto;
     }
@@ -22,15 +22,15 @@
       max-width: none;
     }
 
-    .comparison-section > h2,
-    .comparison-section > p,
-    .comparison-section > .aspect-presets,
-    .comparison-section > .example-code {
+    .comparison-section>h2,
+    .comparison-section>p,
+    .comparison-section>.aspect-presets,
+    .comparison-section>.example-code {
       max-width: 640px;
       margin-inline: auto;
     }
 
-    .comparison-section .comparison-examples > table {
+    .comparison-section .comparison-examples>table {
       width: min(100%, 66rem);
       min-width: 66rem;
       margin-inline: auto;
@@ -72,16 +72,16 @@
       column-gap: 16px;
     }
 
-    .laced-example > * {
+    .laced-example>* {
       grid-column: 1 / -1;
       min-width: 0;
     }
 
-    .laced-example > .phase-input {
+    .laced-example>.phase-input {
       grid-column: auto;
     }
 
-    .example-images crt-monitor + crt-monitor {
+    .example-images crt-monitor+crt-monitor {
       margin-top: 1rem;
     }
 
@@ -105,6 +105,19 @@
       z-index: 2;
     }
 
+    .comparison-examples thead th {
+      position: relative;
+    }
+
+    /* Cover fractional gaps at both edges of the pinned headings in WebKit. */
+    .comparison-examples thead th::before {
+      content: "";
+      position: absolute;
+      inset: -2px 0;
+      z-index: -1;
+      background: Canvas;
+    }
+
     .comparison-section .comparison-title span {
       position: sticky;
       left: 0.5rem;
@@ -124,7 +137,8 @@
       }
     }
 
-    th, td {
+    th,
+    td {
       padding: 0.5rem;
       text-align: left;
       vertical-align: top;
@@ -141,12 +155,10 @@
       max-width: 100%;
     }
 
-    #palette-comparison td:first-child p img {
-      width: calc(var(--input-width, 480px) / 2);
-    }
-
-    #palette-comparison td:nth-child(2) p img {
-      width: calc(var(--output-width, 450px) / 2);
+    #palette-comparison td p img {
+      width: auto;
+      height: 15px;
+      image-rendering: pixelated;
     }
 
     #screenshots .pan-image,
@@ -162,7 +174,7 @@
       width: var(--input-width);
     }
 
-    #screenshots .pan-image > img {
+    #screenshots .pan-image>img {
       display: block;
       width: calc(var(--input-width) * 5 / 3);
       max-width: none;
@@ -182,88 +194,101 @@
       outline: 2px solid currentColor;
       outline-offset: 3px;
     }
-
   </style>
 </head>
 
 <body>
   <main>
-  <p><a href="../">CRT Monitor</a> · <a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component documentation</a></p>
-  <h1>CRT Monitor web component</h1>
+    <p><a href="../">CRT Monitor</a> · <a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component
+        documentation</a></p>
+    <h1>CRT Monitor web component</h1>
 
-  <h2>How to use</h2>
-  <p>Just load <code>crt-monitor.js</code> from the project's website as shown below, and add a <code>&lt;crt-monitor&gt;</code> element pointing to a PNG image. The <a href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute, property, and event. The examples below cover the most common uses.</p>
+    <h2>How to use</h2>
+    <p>Just load <code>crt-monitor.js</code> from the project's website as shown below, and add a
+      <code>&lt;crt-monitor&gt;</code> element pointing to a PNG image. The <a
+        href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute, property, and
+      event. The examples below cover the most common uses.
+    </p>
 
-  <nav aria-label="Contents">
-    <ul>
-      <li><a href="#c64-artwork">C64 artwork</a></li>
-      <li><a href="#interlaced-artwork">Interlaced C64 artwork</a></li>
-      <li><a href="#palette-comparison">C64 palette normalization</a></li>
-      <li><a href="#screenshots">Arcade and 16-bit artwork</a></li>
-    </ul>
-  </nav>
+    <nav aria-label="Contents">
+      <ul>
+        <li><a href="#c64-artwork">C64 artwork</a></li>
+        <li><a href="#interlaced-artwork">Interlaced C64 artwork</a></li>
+        <li><a href="#palette-comparison">C64 palette normalization</a></li>
+        <li><a href="#screenshots">Arcade and 16-bit artwork</a></li>
+      </ul>
+    </nav>
 
-  <section id="c64-artwork">
-    <h2>C64 artwork</h2>
-    <p>The component recognizes an image as C64 artwork if it contains no more than sixteen visible colors, has no partially transparent pixels, and its colors match a known C64 palette or closely resemble the C64's colors. These images render through VICE by default.</p>
-    <section>
-      <h3>RGB input</h3>
-      <img src="129117.png" width="320" height="200" alt="C64 artwork">
-    </section>
-    <section>
-      <div class="example-layout code-first">
-        <div class="example-code">
-          <pre><code>&lt;crt-monitor src="129117.png" inspector&gt;&lt;/crt-monitor&gt;
+    <section id="c64-artwork">
+      <h2>C64 artwork</h2>
+      <p>The component recognizes an image as C64 artwork if it contains no more than sixteen visible colors, has no
+        partially transparent pixels, and its colors match a known C64 palette or closely resemble the C64's colors.
+        These images render through VICE by default.</p>
+      <section>
+        <h3>RGB input</h3>
+        <img src="129117.png" width="320" height="200" alt="C64 artwork">
+      </section>
+      <section>
+        <div class="example-layout code-first">
+          <div class="example-code">
+            <pre><code>&lt;crt-monitor src="129117.png" inspector&gt;&lt;/crt-monitor&gt;
 &lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
+          </div>
+          <h3>Output</h3>
+          <div class="example-images">
+            <crt-monitor id="single-image" src="129117.png" inspector></crt-monitor>
+            <p>Click the image to open its inspector. Adjust brightness, contrast, and saturation in real time, or
+              toggle the CRT effect. The web component renders every change directly on the page.</p>
+          </div>
         </div>
-        <h3>Output</h3>
-        <div class="example-images">
-          <crt-monitor id="single-image" src="129117.png" inspector></crt-monitor>
-          <p>Click the image to open its inspector. Adjust brightness, contrast, and saturation in real time, or toggle the CRT effect. The web component renders every change directly on the page.</p>
-        </div>
-      </div>
+      </section>
     </section>
-  </section>
 
-  <section id="interlaced-artwork" class="laced-example">
-    <h2>Interlaced C64 artwork</h2>
-    <p>CRT Monitor also supports interlaced images. Interlaced artwork alternates between two images to simulate colors and detail that the C64 cannot display in a single frame. The component alternates between the two phases every 20 ms by default, matching the nominal 50 Hz refresh rate of a PAL C64. Actual playback depends on your browser and display. You can find more examples on <a href="https://c64gfx.com/tag/interlaced/page27">C64GFX</a>.</p>
-    <section class="phase-input">
-      <h3>RGB input — phase 1</h3>
-      <img src="vice-screen-2026080314334376.png" width="384" height="272" alt="Interlaced C64 artwork, phase 1">
-    </section>
-    <section class="phase-input">
-      <h3>RGB input — phase 2</h3>
-      <img src="vice-screen-2026080314331378.png" width="384" height="272" alt="Interlaced C64 artwork, phase 2">
-    </section>
-    <section>
-      <div class="example-layout code-first">
-        <div class="example-code">
-          <pre><code>&lt;crt-monitor
+    <section id="interlaced-artwork" class="laced-example">
+      <h2>Interlaced C64 artwork</h2>
+      <p>CRT Monitor also supports interlaced images. Interlaced artwork alternates between two images to simulate
+        colors and detail that the C64 cannot display in a single frame. The component alternates between the two phases
+        every 20 ms by default, matching the nominal 50 Hz refresh rate of a PAL C64. Actual playback depends on your
+        browser and display. You can find more examples on <a
+          href="https://c64gfx.com/tag/interlaced/page27">C64GFX</a>.</p>
+      <section class="phase-input">
+        <h3>RGB input — phase 1</h3>
+        <img src="vice-screen-2026080314334376.png" width="384" height="272" alt="Interlaced C64 artwork, phase 1">
+      </section>
+      <section class="phase-input">
+        <h3>RGB input — phase 2</h3>
+        <img src="vice-screen-2026080314331378.png" width="384" height="272" alt="Interlaced C64 artwork, phase 2">
+      </section>
+      <section>
+        <div class="example-layout code-first">
+          <div class="example-code">
+            <pre><code>&lt;crt-monitor
   src-a="vice-screen-2026080314334376.png"
   src-b="vice-screen-2026080314331378.png"
   inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
+          </div>
+          <h3>Output</h3>
+          <div class="example-images">
+            <crt-monitor id="laced" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
+              inspector></crt-monitor>
+          </div>
         </div>
-        <h3>Output</h3>
-        <div class="example-images">
-          <crt-monitor id="laced" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
-            inspector></crt-monitor>
-        </div>
-      </div>
-    </section>
-    <section>
-      <h3>Reconstructed</h3>
-      <p><code>&lt;crt-monitor&gt;</code> can also reconstruct a single image from the two alternating phases, showing how the original artwork may have looked. Set <code>mode="pixels"</code> to display it.</p>
-      <p>Aspect correction is enabled by default, so switching between modes preserves the image's size and proportions. Here, we use <code>aspect-correction="false"</code> to display square pixels.</p>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-monitor id="intent" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
-            mode="pixels" aspect-correction="false" inspector></crt-monitor>
-        </div>
-        <div class="example-code">
-          <pre><code>&lt;crt-monitor
+      </section>
+      <section>
+        <h3>Reconstructed</h3>
+        <p><code>&lt;crt-monitor&gt;</code> can also reconstruct a single image from the two alternating phases, showing
+          how the original artwork may have looked. Set <code>mode="pixels"</code> to display it.</p>
+        <p>Aspect correction is enabled by default, so switching between modes preserves the image's size and
+          proportions. Here, we use <code>aspect-correction="false"</code> to display square pixels.</p>
+        <div class="example-layout">
+          <div class="example-images">
+            <crt-monitor id="intent" src-a="vice-screen-2026080314334376.png" src-b="vice-screen-2026080314331378.png"
+              mode="pixels" aspect-correction="false" inspector></crt-monitor>
+          </div>
+          <div class="example-code">
+            <pre><code>&lt;crt-monitor
   src-a="vice-screen-2026080314334376.png"
   src-b="vice-screen-2026080314331378.png"
   <mark>mode="pixels"</mark>
@@ -271,180 +296,301 @@
   inspector&gt;
 &lt;/crt-monitor&gt;
 &lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
+          </div>
         </div>
+      </section>
+    </section>
+
+    <section id="palette-comparison" class="comparison-section">
+      <h2>C64 palette normalization</h2>
+      <p>C64 screenshots can use different color palettes depending on the emulator and its settings.
+        <code>&lt;crt-monitor&gt;</code> recognizes known palettes exactly and maps unfamiliar ones by color similarity.
+        VICE then renders the normalized colors consistently, regardless of the source palette. All of this happens
+        automatically in the background.
+      </p>
+      <div class="table-scroll comparison-examples">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">RGB input (shown at 150%)</th>
+              <th scope="col">Normalized + CRT + aspect correction (150%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Myth: History in the Making</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <img src="myth.png" width="640" height="400" alt="Myth: History in the Making, input">
+                <p><img src="palettes/myth-input.png" width="480" height="40" alt="Input palette"></p>
+              </td>
+              <td>
+                <crt-monitor src="myth.png" inspector></crt-monitor>
+                <p><img src="palettes/myth-normalized.png" width="480" height="40" alt="Normalized palette"></p>
+              </td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Mayhem in Monsterland</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <img src="mayhem-in-monsterland.png" width="640" height="400" alt="Mayhem in Monsterland, input">
+                <p><img src="palettes/mayhem-in-monsterland-input.png" width="520" height="40" alt="Input palette"></p>
+              </td>
+              <td>
+                <crt-monitor src="mayhem-in-monsterland.png" inspector></crt-monitor>
+                <p><img src="palettes/mayhem-in-monsterland-normalized.png" width="520" height="40"
+                    alt="Normalized palette"></p>
+              </td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Iron Lord</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <img src="iron-lord.png" width="640" height="400" alt="Iron Lord, input">
+                <p><img src="palettes/iron-lord-input.png" width="640" height="40" alt="Input palette"></p>
+              </td>
+              <td>
+                <crt-monitor src="iron-lord.png" inspector></crt-monitor>
+                <p><img src="palettes/iron-lord-normalized.png" width="640" height="40" alt="Normalized palette"></p>
+              </td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Hawkeye</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <img src="hawkeye.png" width="640" height="400" alt="Hawkeye, input">
+                <p><img src="palettes/hawkeye-input.png" width="600" height="40" alt="Input palette"></p>
+              </td>
+              <td>
+                <crt-monitor src="hawkeye.png" inspector></crt-monitor>
+                <p><img src="palettes/hawkeye-normalized.png" width="600" height="40" alt="Normalized palette"></p>
+              </td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Deadlock</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <img src="deadlock.png" width="640" height="400" alt="Deadlock, input">
+                <p><img src="palettes/deadlock-input.png" width="640" height="40" alt="Input palette"></p>
+              </td>
+              <td>
+                <crt-monitor src="deadlock.png" inspector></crt-monitor>
+                <p><img src="palettes/deadlock-normalized.png" width="640" height="40" alt="Normalized palette"></p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
-  </section>
 
-  <section id="palette-comparison" class="comparison-section">
-    <h2>C64 palette normalization</h2>
-    <p>C64 screenshots can use different color palettes depending on the emulator and its settings. <code>&lt;crt-monitor&gt;</code> recognizes known palettes exactly and maps unfamiliar ones by color similarity. VICE then renders the normalized colors consistently, regardless of the source palette. All of this happens automatically in the background.</p>
-    <div class="table-scroll comparison-examples">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">RGB input (shown at 150%)</th>
-            <th scope="col">Normalized + CRT + aspect correction (150%)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Myth: History in the Making</span></th></tr>
-          <tr class="comparison-images">
-            <td>
-              <img src="myth.png" width="640" height="400" alt="Myth: History in the Making, input">
-              <p><img src="palettes/myth-input.png" width="480" height="40" alt="Input palette"></p>
-            </td>
-            <td>
-              <crt-monitor src="myth.png" inspector></crt-monitor>
-              <p><img src="palettes/myth-normalized.png" width="480" height="40" alt="Normalized palette"></p>
-            </td>
-          </tr>
-        </tbody>
-        <tbody>
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Mayhem in Monsterland</span></th></tr>
-          <tr class="comparison-images">
-            <td>
-              <img src="mayhem-in-monsterland.png" width="640" height="400" alt="Mayhem in Monsterland, input">
-              <p><img src="palettes/mayhem-in-monsterland-input.png" width="520" height="40" alt="Input palette"></p>
-            </td>
-            <td>
-              <crt-monitor src="mayhem-in-monsterland.png" inspector></crt-monitor>
-              <p><img src="palettes/mayhem-in-monsterland-normalized.png" width="520" height="40" alt="Normalized palette"></p>
-            </td>
-          </tr>
-        </tbody>
-        <tbody>
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Iron Lord</span></th></tr>
-          <tr class="comparison-images">
-            <td>
-              <img src="iron-lord.png" width="640" height="400" alt="Iron Lord, input">
-              <p><img src="palettes/iron-lord-input.png" width="640" height="40" alt="Input palette"></p>
-            </td>
-            <td>
-              <crt-monitor src="iron-lord.png" inspector></crt-monitor>
-              <p><img src="palettes/iron-lord-normalized.png" width="640" height="40" alt="Normalized palette"></p>
-            </td>
-          </tr>
-        </tbody>
-        <tbody>
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Hawkeye</span></th></tr>
-          <tr class="comparison-images">
-            <td>
-              <img src="hawkeye.png" width="640" height="400" alt="Hawkeye, input">
-              <p><img src="palettes/hawkeye-input.png" width="600" height="40" alt="Input palette"></p>
-            </td>
-            <td>
-              <crt-monitor src="hawkeye.png" inspector></crt-monitor>
-              <p><img src="palettes/hawkeye-normalized.png" width="600" height="40" alt="Normalized palette"></p>
-            </td>
-          </tr>
-        </tbody>
-        <tbody>
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Deadlock</span></th></tr>
-          <tr class="comparison-images">
-            <td>
-              <img src="deadlock.png" width="640" height="400" alt="Deadlock, input">
-              <p><img src="palettes/deadlock-input.png" width="640" height="40" alt="Input palette"></p>
-            </td>
-            <td>
-              <crt-monitor src="deadlock.png" inspector></crt-monitor>
-              <p><img src="palettes/deadlock-normalized.png" width="640" height="40" alt="Normalized palette"></p>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="screenshots" class="comparison-section">
-    <h2>Arcade and 16-bit artwork</h2>
-    <p>CRT Monitor also supports arcade graphics and artwork from a variety of 16-bit systems, including the Neo Geo, Super Nintendo (SNES), Sega Mega Drive (Genesis), and Commodore Amiga. It also supports VGA graphics from PCs.</p>
-    <p>If an image contains more than sixteen visible colors, includes partially transparent pixels, or uses colors outside the recognized C64 range, it retains its original colors and renders through MAME's CRT-Geom Deluxe shader by default. Set <code>pixel-aspect</code> to match the original system or display mode so that the image appears with the correct proportions.</p>
-    <div class="aspect-presets table-scroll">
-      <table>
-        <caption>Supported pixel aspect ratios (pixel width ÷ pixel height)</caption>
-        <thead><tr><th scope="col">System or mode</th><th scope="col"><code>pixel-aspect</code></th><th scope="col">Pixel aspect ratio</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Square pixels (default)</th><td><code>square</code></td><td>1</td></tr>
-          <tr><th scope="row">Commodore 64 (PAL)</th><td><code>c64</code></td><td>0.9365</td></tr>
-          <tr><th scope="row">Amiga, low resolution (PAL)</th><td><code>amiga-pal</code></td><td>1.0396</td></tr>
-          <tr><th scope="row">Amiga, low resolution (NTSC)</th><td><code>amiga-ntsc</code></td><td>6/7 ≈ 0.8571</td></tr>
-          <tr><th scope="row">Super NES; Mega Drive / Genesis, 256-pixel mode</th><td><code>snes</code></td><td>8/7 ≈ 1.1429</td></tr>
-          <tr><th scope="row">Mega Drive / Genesis, 320-pixel mode</th><td><code>mega-drive</code></td><td>32/35 ≈ 0.9143</td></tr>
-          <tr><th scope="row">Neo Geo</th><td><code>neo-geo</code></td><td>45/44 ≈ 1.0227</td></tr>
-          <tr><th scope="row">VGA, 320×200 on a 4:3 monitor</th><td><code>vga</code></td><td>5/6 ≈ 0.8333</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>For other systems or display modes, you can specify a custom pixel aspect ratio between 0.25 and 4.</p>
-    <p>Both images are shown at 250% inside viewing areas sized for 150%. Drag either image to pan both together, or use the arrow keys when an image has focus. Click the rendered image to open its CRT controls.</p>
-    <div class="table-scroll comparison-examples">
-      <table>
-        <thead><tr><th scope="col">RGB input (shown at 250%)</th><th scope="col">CRT + aspect correction (250%)</th></tr></thead>
-        <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Metal Slug — title screen</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-title.png" width="320" height="224" alt="Metal Slug — title screen, input"></div></td>
-            <td><crt-monitor id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" inspector alt="Metal Slug — title screen, CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Metal Slug — tank</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-tank.png" width="320" height="224" alt="Metal Slug — tank, input"></div></td>
-            <td><crt-monitor id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" inspector alt="Metal Slug — tank, CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Metal Slug — boat</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-boat.png" width="320" height="224" alt="Metal Slug — boat, input"></div></td>
-            <td><crt-monitor id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" inspector alt="Metal Slug — boat, CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 384px; --output-width: 439.5px; --viewport-height: 336px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>The Legend of Zelda: A Link to the Past — title screen (SNES)</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="zelda-title.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past — title screen (SNES), input"></div></td>
-            <td><crt-monitor id="zelda-title" src="zelda-title.png" pixel-aspect="snes" inspector alt="The Legend of Zelda: A Link to the Past — title screen (SNES), CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 384px; --output-width: 439.5px; --viewport-height: 336px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>The Legend of Zelda: A Link to the Past — bridge (SNES)</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past — bridge (SNES), input"></div></td>
-            <td><crt-monitor id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" inspector alt="The Legend of Zelda: A Link to the Past — bridge (SNES), CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 480px; --output-width: 499.5px; --viewport-height: 300px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Shadow of the Beast — title screen (Amiga)</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="shadow-of-the-beast-title.png" width="320" height="200" alt="Shadow of the Beast — title screen (Amiga), input"></div></td>
-            <td><crt-monitor id="beast-title" src="shadow-of-the-beast-title.png" pixel-aspect="amiga-pal" inspector alt="Shadow of the Beast — title screen (Amiga), CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-        <tbody style="--input-width: 480px; --output-width: 499.5px; --viewport-height: 300px;">
-          <tr class="comparison-title"><th scope="rowgroup" colspan="2"><span>Shadow of the Beast — enemies (Amiga)</span></th></tr>
-          <tr class="comparison-images">
-            <td><div class="pan-image" tabindex="0" role="group" aria-label="Original image. Drag to pan, or use the arrow keys."><img src="shadow-of-the-beast-enemies.png" width="320" height="200" alt="Shadow of the Beast — enemies (Amiga), input"></div></td>
-            <td><crt-monitor id="beast-enemies" src="shadow-of-the-beast-enemies.png" pixel-aspect="amiga-pal" inspector alt="Shadow of the Beast — enemies (Amiga), CRT rendering"></crt-monitor></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="example-code">
-      <pre><code>&lt;crt-monitor src="metal-slug-title.png" pixel-aspect="neo-geo" inspector&gt;&lt;/crt-monitor&gt;
+    <section id="screenshots" class="comparison-section">
+      <h2>Arcade and 16-bit artwork</h2>
+      <p>CRT Monitor also supports arcade graphics and artwork from a variety of 16-bit systems, including the Neo Geo,
+        Super Nintendo (SNES), Sega Mega Drive (Genesis), and Commodore Amiga. It also supports VGA graphics from PCs.
+      </p>
+      <p>If an image contains more than sixteen visible colors, includes partially transparent pixels, or uses colors
+        outside the recognized C64 range, it retains its original colors and renders through MAME's CRT-Geom Deluxe
+        shader by default. Set <code>pixel-aspect</code> to match the original system or display mode so that the image
+        appears with the correct proportions.</p>
+      <div class="aspect-presets table-scroll">
+        <table>
+          <caption>Supported pixel aspect ratios (pixel width ÷ pixel height)</caption>
+          <thead>
+            <tr>
+              <th scope="col">System or mode</th>
+              <th scope="col"><code>pixel-aspect</code></th>
+              <th scope="col">Pixel aspect ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Square pixels (default)</th>
+              <td><code>square</code></td>
+              <td>1</td>
+            </tr>
+            <tr>
+              <th scope="row">Commodore 64 (PAL)</th>
+              <td><code>c64</code></td>
+              <td>0.9365</td>
+            </tr>
+            <tr>
+              <th scope="row">Amiga, low resolution (PAL)</th>
+              <td><code>amiga-pal</code></td>
+              <td>1.0396</td>
+            </tr>
+            <tr>
+              <th scope="row">Amiga, low resolution (NTSC)</th>
+              <td><code>amiga-ntsc</code></td>
+              <td>6/7 ≈ 0.8571</td>
+            </tr>
+            <tr>
+              <th scope="row">Super NES; Mega Drive / Genesis, 256-pixel mode</th>
+              <td><code>snes</code></td>
+              <td>8/7 ≈ 1.1429</td>
+            </tr>
+            <tr>
+              <th scope="row">Mega Drive / Genesis, 320-pixel mode</th>
+              <td><code>mega-drive</code></td>
+              <td>32/35 ≈ 0.9143</td>
+            </tr>
+            <tr>
+              <th scope="row">Neo Geo</th>
+              <td><code>neo-geo</code></td>
+              <td>45/44 ≈ 1.0227</td>
+            </tr>
+            <tr>
+              <th scope="row">VGA, 320×200 on a 4:3 monitor</th>
+              <td><code>vga</code></td>
+              <td>5/6 ≈ 0.8333</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>For other systems or display modes, you can specify a custom pixel aspect ratio between 0.25 and 4.</p>
+      <p>Both images are shown at 250% inside viewing areas sized for 150%. Drag either image to pan both together, or
+        use the arrow keys when an image has focus. Click the rendered image to open its CRT controls.</p>
+      <div class="table-scroll comparison-examples">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">RGB input (shown at 250%)</th>
+              <th scope="col">CRT + aspect correction (250%)</th>
+            </tr>
+          </thead>
+          <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Metal Slug — title screen</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-title.png"
+                    width="320" height="224" alt="Metal Slug — title screen, input"></div>
+              </td>
+              <td><crt-monitor id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" inspector
+                  alt="Metal Slug — title screen, CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Metal Slug — tank</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-tank.png"
+                    width="320" height="224" alt="Metal Slug — tank, input"></div>
+              </td>
+              <td><crt-monitor id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" inspector
+                  alt="Metal Slug — tank, CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 480px; --output-width: 491.25px; --viewport-height: 336px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Metal Slug — boat</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img src="metal-slug-boat.png"
+                    width="320" height="224" alt="Metal Slug — boat, input"></div>
+              </td>
+              <td><crt-monitor id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" inspector
+                  alt="Metal Slug — boat, CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 384px; --output-width: 439.5px; --viewport-height: 336px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>The Legend of Zelda: A Link to the Past — title screen
+                  (SNES)</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img src="zelda-title.png"
+                    width="256" height="224" alt="The Legend of Zelda: A Link to the Past — title screen (SNES), input">
+                </div>
+              </td>
+              <td><crt-monitor id="zelda-title" src="zelda-title.png" pixel-aspect="snes" inspector
+                  alt="The Legend of Zelda: A Link to the Past — title screen (SNES), CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 384px; --output-width: 439.5px; --viewport-height: 336px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>The Legend of Zelda: A Link to the Past — bridge (SNES)</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img src="zelda-bridge.png"
+                    width="256" height="224" alt="The Legend of Zelda: A Link to the Past — bridge (SNES), input"></div>
+              </td>
+              <td><crt-monitor id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" inspector
+                  alt="The Legend of Zelda: A Link to the Past — bridge (SNES), CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 480px; --output-width: 499.5px; --viewport-height: 300px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Shadow of the Beast — title screen (Amiga)</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img
+                    src="shadow-of-the-beast-title.png" width="320" height="200"
+                    alt="Shadow of the Beast — title screen (Amiga), input"></div>
+              </td>
+              <td><crt-monitor id="beast-title" src="shadow-of-the-beast-title.png" pixel-aspect="amiga-pal" inspector
+                  alt="Shadow of the Beast — title screen (Amiga), CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+          <tbody style="--input-width: 480px; --output-width: 499.5px; --viewport-height: 300px;">
+            <tr class="comparison-title">
+              <th scope="rowgroup" colspan="2"><span>Shadow of the Beast — enemies (Amiga)</span></th>
+            </tr>
+            <tr class="comparison-images">
+              <td>
+                <div class="pan-image" tabindex="0" role="group"
+                  aria-label="Original image. Drag to pan, or use the arrow keys."><img
+                    src="shadow-of-the-beast-enemies.png" width="320" height="200"
+                    alt="Shadow of the Beast — enemies (Amiga), input"></div>
+              </td>
+              <td><crt-monitor id="beast-enemies" src="shadow-of-the-beast-enemies.png" pixel-aspect="amiga-pal"
+                  inspector alt="Shadow of the Beast — enemies (Amiga), CRT rendering"></crt-monitor></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="example-code">
+        <pre><code>&lt;crt-monitor src="metal-slug-title.png" pixel-aspect="neo-geo" inspector&gt;&lt;/crt-monitor&gt;
 &lt;crt-monitor src="zelda-title.png" pixel-aspect="snes" inspector&gt;&lt;/crt-monitor&gt;
 &lt;crt-monitor src="shadow-of-the-beast-title.png" pixel-aspect="amiga-pal" inspector&gt;&lt;/crt-monitor&gt;
 &lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;</code></pre>
-    </div>
-  </section>
+      </div>
+    </section>
 
     <footer>
-      <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="../assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
-      <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
+      <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a
+          href="../assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
+      <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's
+        CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.
+      </p>
       <p>Metal Slug: Super Vehicle-001 © 1996 Nazca Corporation. The Legend of Zelda: A Link to the Past © 1991, 1992
-        Nintendo. Shadow of the Beast © 1989 Psygnosis / Reflections. Screenshots from <a href="https://www.mobygames.com/">MobyGames</a>.</p>
+        Nintendo. Shadow of the Beast © 1989 Psygnosis / Reflections. Screenshots from <a
+          href="https://www.mobygames.com/">MobyGames</a>.</p>
     </footer>
   </main>
 </body>

@@ -389,9 +389,13 @@ try {
                   const viewport = input.parentElement, artwork = display.shadowRoot.querySelector('[part~="artwork"]');
                   return viewport.hasAttribute("data-pan-ready") && artwork.hasAttribute("data-pan-ready") && Math.abs(inputWidth - input.naturalWidth * 2.5) < 1 && Math.abs(outputWidth - display.readback().width * 1.25) < 1 && Math.abs(viewport.clientWidth - inputWidth * .6) < 1 && Math.abs(artwork.clientWidth - outputWidth * .6) < 1 && Math.abs(viewport.clientHeight - input.naturalHeight * 1.5) < 1 && Math.abs(artwork.clientHeight - display.readback().height * .75) < 1;
                 }
-                return Math.abs(inputWidth - input.naturalWidth * 1.5) < 1 && Math.abs(outputWidth - display.readback().width * 0.75) < 1 && swatches.every((image, index) => Math.abs(image.getBoundingClientRect().width - (index === 0 ? inputWidth : outputWidth) / 2) < 1);
+                return Math.abs(inputWidth - input.naturalWidth * 1.5) < 1 && Math.abs(outputWidth - display.readback().width * 0.75) < 1 && swatches.length === 2 && swatches.every(image => {
+                  const {width, height} = image.getBoundingClientRect();
+                  const colorCount = image.naturalWidth / image.naturalHeight;
+                  return colorCount > 0 && height === 15 && width === colorCount * height;
+                });
               });
-            })), "Comparison tables must scroll on mobile, retain their presentation and crop sizes, and show swatches at half their image widths");
+            })), "Comparison tables must scroll on mobile, retain their presentation and crop sizes, and show 15px square color swatches");
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Mobile page overflows horizontally");
             assert.ok(await page.evaluate(() => {
               const canvas = document.querySelector("#intent").canvas, bounds = canvas.getBoundingClientRect();
