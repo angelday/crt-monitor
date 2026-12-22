@@ -28,13 +28,13 @@ The extension renders after each edit, so a brush stroke appears once it is fini
 ## `<crt-monitor>`
 
 ```html
-<script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"></script>
+<script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor-1.0.0.js"></script>
 <crt-monitor src="artwork.png" inspector></crt-monitor>
 ```
 
 The element shows PNGs and GIFs. It recognizes C64 art by its colors and draws it with VICE, and draws any other picture in its own colors with CRT-Geom Deluxe. When you know what a picture is, set `renderer`, `input`, and `pixel-aspect` instead. With `inspector`, clicking the picture opens its CRT controls.
 
-The script above is the website's copy, which changes as the element does; to stay on one build, host a copy of your own. [Web/README.md](Web/README.md) documents the attributes, properties, events, and builds. Building the element needs Node, but no CRTDisplayKit checkout: `Web/vendor/` holds a copy of its JavaScript engine.
+The script above is version 1.0.0 and never changes; each new version gets a file of its own, so a page updates when you change the number in its URL. `crt-monitor.js`, without a number, is the website's own copy, which changes as the element does. You can also host a copy yourself. [Web/README.md](Web/README.md) documents the attributes, properties, events, and builds. Building the element needs Node, but no CRTDisplayKit checkout: `Web/vendor/` holds a copy of its JavaScript engine.
 
 ## CRT Monitor For Safari
 

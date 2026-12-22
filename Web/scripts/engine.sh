@@ -14,8 +14,8 @@ set -euo pipefail
 # copy is built with the engine's own options. Its first line is the engine's
 # banner, which names the version and commit the copy was built from:
 #
-#   // CRTDisplayKit 0.3.0 (3f6a7f7)
-#   // CRTDisplayKit 0.3.0 (3f6a7f7, modified)   built from uncommitted changes
+#   // CRTDisplayKit 0.4.0 (a1354a0)
+#   // CRTDisplayKit 0.4.0 (a1354a0, modified)   built from uncommitted changes
 #
 # --require-committed refuses to build from uncommitted engine changes, so the
 # copy matches a commit of CRTDisplayKit.

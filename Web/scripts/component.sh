@@ -17,6 +17,11 @@ set -euo pipefail
 # --require-committed refuses to build from uncommitted changes under Web/, so
 # the copy can be rebuilt from its stamp alone.
 #
+# An OUTFILE that ends in a version, such as crt-monitor-1.0.0.js, is a file
+# pages elsewhere load and expect never to change. build writes one only once:
+# it needs --require-committed, a number that is the element's version, and no
+# file there yet.
+#
 # stamp prints a copy's version and commit as one token, 1.0.0-3f6a7f7, for
 # cache-busting query strings and deploy messages.
 #
@@ -60,8 +65,22 @@ case "$command" in
     [[ $# -ge 3 && $# -le 4 && ( "$2" == esm || "$2" == iife ) ]] || usage
     format="$2"
     outfile="${3:A}"
+    [[ $# -eq 3 || "$4" == --require-committed ]] || usage
+    if [[ "${outfile:t}" =~ '-([0-9]+\.[0-9]+\.[0-9]+)\.js$' ]]; then
+      named_version="${match[1]}"
+      element_version="$(node -p 'require(process.argv[1]).version' "$web/package.json")"
+      if [[ -e "$outfile" ]]; then
+        print -u2 "${outfile:t} already exists, and a versioned file never changes. Raise the version in Web/package.json and build a new one."
+        exit 1
+      elif [[ "$named_version" != "$element_version" ]]; then
+        print -u2 "${outfile:t} names $named_version, but <crt-monitor> is $element_version."
+        exit 1
+      elif [[ $# -ne 4 ]]; then
+        print -u2 "${outfile:t} is a versioned file; build it with --require-committed."
+        exit 1
+      fi
+    fi
     if [[ $# -eq 4 ]]; then
-      [[ "$4" == --require-committed ]] || usage
       if uncommitted_inputs; then
         print -u2 "<crt-monitor> has uncommitted changes; commit them first so this copy matches a commit:"
         git -C "$repository" status --short -- "${bundle_inputs[@]}" >&2

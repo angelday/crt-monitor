@@ -6,7 +6,15 @@
 
 ## Quick Start
 
-Place `crt-monitor.js` beside your page and serve both over HTTP:
+Load a version of the element from the project's website, where a versioned file never changes:
+
+```html
+<crt-monitor src="./artwork.png"></crt-monitor>
+
+<script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor-1.0.0.js"></script>
+```
+
+Or place a copy of `crt-monitor.js` beside your page and serve both over HTTP, as the examples below do:
 
 ```html
 <crt-monitor src="./artwork.png"></crt-monitor>
@@ -55,7 +63,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 | `CRTMonitorElement` | The registered custom element class. It is `null` when imported without a browser DOM, such as during server rendering. |
 | `registerCRTMonitor()` | Registers the element and returns its class. Repeated calls reuse a compatible registration. Requires a browser. |
 
-There is no default export. A side-effect import, as in the quick start, is sufficient. The engine's rendering, mapping, PNG, GIF, and playback functions are CRTDisplayKit's; this module does not export them.
+There is no default export. Loading the module, as in the quick start, is sufficient. The engine's rendering, mapping, PNG, GIF, and playback functions are CRTDisplayKit's; this module does not export them.
 
 ## Versions And Builds
 
@@ -63,14 +71,14 @@ The element has its own version, and reports it and the version of the CRTDispla
 
 ```js
 customElements.get("crt-monitor").version;              // "1.0.0"
-customElements.get("crt-monitor").crtDisplayKitVersion; // "0.3.0"
+customElements.get("crt-monitor").crtDisplayKitVersion; // "0.4.0"
 ```
 
 Unbundled source, which only the element's own tests load, reports `"source"` as its version.
 
-`vendor/crtdisplaykit.js` is the copy of the CRTDisplayKit engine the element is built with, an ES module that CRTDisplayKit's own build writes and this repository commits, so building the element needs no CRTDisplayKit checkout. Its first line names the engine's version and commit, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`. `scripts/engine.sh build` replaces it from the CRTDisplayKit checkout beside this repository, or the one `CRTDISPLAYKIT_DIR` names, and `scripts/engine.sh check` prints a warning for each way the copy differs from that checkout. Change the copy only through the script, never by hand.
+`vendor/crtdisplaykit.js` is the copy of the CRTDisplayKit engine the element is built with, an ES module that CRTDisplayKit's own build writes and this repository commits, so building the element needs no CRTDisplayKit checkout. Its first line names the engine's version and commit, as in `// CRTDisplayKit 0.4.0 (a1354a0)`. `scripts/engine.sh build` replaces it from the CRTDisplayKit checkout beside this repository, or the one `CRTDISPLAYKIT_DIR` names, and `scripts/engine.sh check` prints a warning for each way the copy differs from that checkout. Change the copy only through the script, never by hand.
 
-`npm run build` writes the ES module to `dist/crt-monitor.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<crt-monitor>` when it runs, for contexts that cannot load modules, such as [the browser extension](../Browser/README.md)'s content scripts. `scripts/component.sh` builds such copies and checks their stamps against the checkout. Both formats begin with a banner naming the element's version and the commit they were built from, as in `// <crt-monitor> 1.0.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the engine's banner: its version and commit, then the VICE and CRT-Geom Deluxe credits.
+`npm run build` writes the ES module to `dist/crt-monitor.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<crt-monitor>` when it runs, for contexts that cannot load modules, such as [the browser extension](../Browser/README.md)'s content scripts. `scripts/component.sh` builds such copies and checks their stamps against the checkout. It also builds the website's versioned files, such as `crt-monitor-1.0.0.js`, each of them once; [the website's README](../docs/README.md) describes publishing one. Both formats begin with a banner naming the element's version and the commit they were built from, as in `// <crt-monitor> 1.0.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the engine's banner: its version and commit, then the VICE and CRT-Geom Deluxe credits.
 
 ## Images And Color Mapping
 

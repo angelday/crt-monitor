@@ -46,7 +46,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 - Each product has its own version, independent of the others and of CRTDisplayKit's. Change one only when the user asks.
 - CRT Monitor for Aseprite's version is in `Aseprite/Extension/src/package.json`; `extensionVersion` in `crt-monitor.lua` and the guide's header and changelog repeat it, and `Aseprite/Extension/Tests/version.lua` checks that they agree.
 - `CRTMonitor.version` is the native integration's Lua API number. Raise it only when the extension can no longer use an Aseprite with the previous API or the other way around.
-- `<crt-monitor>`'s version is in `Web/package.json`. Its registration contract, `static [REGISTRATION]` in `Web/src/crt-monitor.js`, rises only when two copies on one page could no longer share a registration.
+- `<crt-monitor>`'s version is in `Web/package.json`. Its registration contract, `static [REGISTRATION]` in `Web/src/crt-monitor.js`, rises only when two copies on one page could no longer share a registration. Pages elsewhere load `docs/assets/crt-monitor-<version>.js`: never change or delete a published one. A change reaches them only through a new version and its own file, as `docs/README.md` describes.
 - CRT Monitor for Safari's version is `MARKETING_VERSION` on both of its targets.
 
 ## Native integration
@@ -76,7 +76,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 - `Aseprite/Scripts/package-release.sh` builds the packages from a CRTDisplayKit checkout at `../CRTDisplayKit`, or the one `CRTDISPLAYKIT_DIR` names, and signs the macOS helper with a Developer ID Application certificate.
 - Each public Aseprite release zip carries the extension and its matching `*-source.zip` side by side; keep license notices and source instructions in the extension.
 - For macOS tests, run `Aseprite/Scripts/package-release.sh` without arguments, which makes a macOS-only release. For Windows or Linux tests, build with both `--windows-helper=<crtdisplaykit-jobs.exe>` and `--linux-helper=<crtdisplaykit>` from the same CRTDisplayKit checkout.
-- Committed copies (`Web/vendor/crtdisplaykit.js`, `Browser/WebExtension/crt-monitor.js`) should match commits: commit the change they are built from first, then rebuild the copy and commit it.
+- Committed copies (`Web/vendor/crtdisplaykit.js`, `Browser/WebExtension/crt-monitor.js`, `docs/assets/crt-monitor.js`) should match commits: commit the change they are built from first, then rebuild the copy and commit it.
 
 ## Git ownership
 

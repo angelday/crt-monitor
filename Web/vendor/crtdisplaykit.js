@@ -1,4 +1,4 @@
-// CRTDisplayKit 0.3.0 (070d686)
+// CRTDisplayKit 0.4.0 (a1354a0)
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 // WebGL 2 adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
 // Copyright (C) 2010-2012 cgwg, Themaister and DOLLS (vertex shader)
@@ -4543,8 +4543,11 @@ function snapshotMapping(mapping) {
   );
 }
 function normalizeSourceOptions(options) {
-  validateOptions(options, ["mapping", "signal", "limits", "diagnosticColorLimit"]);
-  const { signal, diagnosticColorLimit = 256 } = options;
+  validateOptions(options, ["kind", "mapping", "signal", "limits", "diagnosticColorLimit"]);
+  const { kind, signal, diagnosticColorLimit = 256 } = options;
+  if (kind !== void 0 && !PICTURE_KINDS.includes(kind)) {
+    throw controllerError("invalidOptions", { key: "kind" });
+  }
   if (signal !== void 0 && (!signal || typeof signal.aborted !== "boolean" || typeof signal.addEventListener !== "function" || typeof signal.removeEventListener !== "function")) {
     throw controllerError("invalidSignal");
   }
@@ -4556,6 +4559,7 @@ function normalizeSourceOptions(options) {
     throw controllerError("invalidOptions", { key: "diagnosticColorLimit" });
   }
   return {
+    kind,
     signal,
     mapping: snapshotMapping(options.mapping),
     limits: options.limits === void 0 ? void 0 : { ...options.limits },
@@ -4626,18 +4630,20 @@ var ANIMATION_CACHE_BYTES = 134217728;
 function displayFrameBytes(rendered) {
   return 4 * (rendered.width * rendered.height + (rendered.device ? rendered.device.width * rendered.device.height : 0));
 }
-async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, signal) {
+async function acceptSource(input, { kind: pictureKind, mapping, limits, diagnosticColorLimit }, signal) {
   let kind = importValueKinds.get(input);
   let accepted, related = false;
   if (!["picture", "animation", "prepared", "accepted", "relatedAccepted", "relatedPrepared"].includes(kind)) {
     if (kind === "decoded" || input && typeof input === "object" && "rgba" in input) {
-      input = withControllerError("invalidInput", () => preparePicture(input, { limits, diagnosticColorLimit }));
+      input = withControllerError("invalidInput", () => preparePicture(input, { kind: pictureKind, limits, diagnosticColorLimit }));
     } else if (typeof Blob !== "undefined" && input instanceof Blob || input instanceof Uint8Array || input instanceof ArrayBuffer) {
-      input = await prepareImageFile(input, { signal, limits, diagnosticColorLimit });
+      input = await prepareImageFile(input, { kind: pictureKind, signal, limits, diagnosticColorLimit });
     } else {
       throw controllerError("invalidInput");
     }
     kind = importValueKinds.get(input);
+  } else if (pictureKind !== void 0 && pictureKind !== (["picture", "animation"].includes(kind) ? input.kind : "c64")) {
+    throw controllerError("invalidOptions", { key: "kind", reason: "preparedAsOtherKind" });
   }
   if (kind === "animation") {
     if (input.frames.length > 1) {
@@ -5255,7 +5261,7 @@ function createDisplayController(options = {}) {
 }
 
 // src/crtdisplaykit.js
-var version = true ? "0.3.0" : "source";
+var version = true ? "0.4.0" : "source";
 function importValueKind(value) {
   return importValueKinds.get(value);
 }
