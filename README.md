@@ -1,4 +1,4 @@
-# CRT Monitor
+<h1><img src="docs/assets/crt-monitor-logo-vice.png" width="630" alt="CRT Monitor"></h1>
 
 CRT Monitor shows pixel art on an emulated CRT wherever you meet it: while you draw in [Aseprite](https://www.aseprite.org/), on a webpage, and on sites that show C64 art and screenshots. It draws with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, meant for Commodore 64 art, and with the CRT-Geom Deluxe shader of [MAME](https://www.mamedev.org/) 0.289, meant for arcade, console, and other pixel art. Both renderers come from [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit), the engine, which lives in its own repository; this one holds the products built on it.
 
@@ -71,7 +71,7 @@ Browser/                 the browser extension
   Safari/                CRT Monitor for Safari: the Xcode project, its app, and its scripts
   Scripts/               vendor-component.sh, which updates the copy of <crt-monitor>
 docs/                    the website, published with GitHub Pages; README.md covers it
-  assets/                the homepage's logo and headings, and a generated copy of <crt-monitor>
+  assets/                the homepage's logo and headings, this page's logo, and a generated copy of <crt-monitor>
   examples/              the examples page and its artwork
   sources/               the font sheets and scripts the logo and headings are drawn with
 Licenses/                the GPL-2.0 and MIT license texts

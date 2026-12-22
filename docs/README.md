@@ -23,7 +23,7 @@ python3 -m venv /tmp/crt-monitor-site
 /tmp/crt-monitor-site/bin/python docs/sources/make-headlines.py
 ```
 
-`make-logo.py` writes the still logo in the first of `logo.js`'s ramps, with the margin above; keep the page's fallback size in step with the image's. `make-headlines.py` lists every heading's lines; to add a heading, add it there, run the script, and give the page's heading the same text, its image, and the image's size, as the other headings have. Charsten has one case and no en dash, so a heading's letters draw in its lowercase and a dash stands for an en dash.
+`make-logo.py` writes the still logo in the first of `logo.js`'s ramps, with the margin above; keep the page's fallback size in step with the image's. The repository's `README.md` can't run `<crt-monitor>`, so it shows `assets/crt-monitor-logo-vice.png`, the still logo as the element draws it with VICE at `2x` on a ratio-2 display, flattened onto black: 1260x176 pixels, shown 630 wide. Capture it again from the element's `canvas` when the still logo changes. `make-headlines.py` lists every heading's lines; to add a heading, add it there, run the script, and give the page's heading the same text, its image, and the image's size, as the other headings have. Charsten has one case and no en dash, so a heading's letters draw in its lowercase and a dash stands for an en dash.
 
 The artwork comes from these sources, credited on the pages with the same links:
 
