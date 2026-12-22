@@ -26,6 +26,14 @@ h1 crt-monitor {
   width: 100%;
 }
 
+/* The homepage's logo has 8 black pixels on both sides of its 336 for the tech-tech to swing into: they hang outside
+   the column, so the letters keep their size and line up with the text. */
+h1:not(.headline) crt-monitor {
+  width: calc(100% * 352 / 336);
+  max-width: none;
+  margin-inline: calc(100% * -8 / 336);
+}
+
 /* The logo and headlines are C64 screens on black: lighten lets the page's gray show through wherever the screen is
    darker, so they sit on the page without a black box. The example artwork keeps its true blacks. */
 h1 crt-monitor,

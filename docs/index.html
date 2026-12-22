@@ -7,12 +7,13 @@
   <title>CRT Monitor</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="assets/crt-monitor.js"></script>
+  <script type="module" src="assets/logo.js"></script>
 </head>
 <body>
   <main>
     <h1>
-      <crt-monitor src="assets/crt-monitor-logo.gif" renderer="vice" input="c64" alt="CRT Monitor">
-        <img slot="fallback" src="assets/crt-monitor-logo.gif" width="336" height="44" alt="CRT Monitor">
+      <crt-monitor id="logo" src="assets/crt-monitor-logo.png" renderer="vice" input="c64" alt="CRT Monitor">
+        <img slot="fallback" src="assets/crt-monitor-logo.png" width="352" height="44" alt="CRT Monitor">
       </crt-monitor>
     </h1>
     <p>Use the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display in your own apps and websites, or while browsing the web.</p>
@@ -26,14 +27,14 @@
     <section aria-labelledby="web">
       <h2 id="web" class="headline"><span class="visually-hidden">Web component</span><crt-monitor src="assets/headlines/web-component.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/web-component.png" width="108" height="20" alt=""></crt-monitor></h2>
       <figure>
-        <crt-monitor src="examples/129117.png" renderer="vice" input="c64" inspector alt="Artwork from the C64 scene, depicting an eagle and a cobra, rendered with VICE's PAL CRT emulation">
-          <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Original artwork from the C64 scene depicting an eagle and a cobra">
+        <crt-monitor src="examples/129117.png" renderer="vice" input="c64" inspector alt="Strikeforce by Prowler, C64 artwork of an eagle and a snake, rendered with VICE's PAL CRT emulation">
+          <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Strikeforce by Prowler, C64 artwork of an eagle and a snake">
         </crt-monitor>
-        <figcaption>C64 artwork is remapped to the C64's color palette and rendered in real time with the VICE emulator's CRT engine. Click to show the CRT color controls.</figcaption>
       </figure>
+      <p>A C64 image exported as RGB, such as a PNG from an emulator or paint program, is automatically remapped to the C64's sixteen color indices, so its colors display accurately and consistently whichever palette it was exported with. It is then rendered in real time, right in the browser, with the VICE emulator's CRT engine, ported to JavaScript and WebGL 2. Click the image to show the CRT color controls and adjust its settings.</p>
       <pre><code>&lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor.js"&gt;&lt;/script&gt;
 &lt;crt-monitor src="129117.png" renderer="vice" input="c64" inspector&gt;&lt;/crt-monitor&gt;</code></pre>
-      <p>Look at <a href="examples/">example uses</a> or read the <a href="https://github.com/angelday/crt-monitor/tree/main/Web">web component documentation</a>.</p>
+      <p>See <a href="examples/">how the web component works and what it can do</a>.</p>
     </section>
 
     <section aria-labelledby="aseprite">
@@ -65,6 +66,7 @@
     <footer>
       <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
       <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
+      <p>Strikeforce by Prowler, 2014.</p>
       <p>The logo uses the font from User disk 2 by MAD of Xentrix, 1992.</p>
       <p>The headlines use the charset from Charsten by Grip of Onslaught, 2016.</p>
     </footer>

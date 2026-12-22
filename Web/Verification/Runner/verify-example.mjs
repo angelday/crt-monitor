@@ -13,7 +13,7 @@ const web = resolve(root, "Web");
 const examples = resolve(root, "docs/examples");
 const displaykit = resolve(process.env.CRTDISPLAYKIT_DIR ?? resolve(root, "../CRTDisplayKit"));
 const output = resolve(process.argv[2] ?? "/tmp/crt-monitor-example");
-const stillImages = ["129117.png"];
+const stillImages = ["9987665.png"];
 const phaseImages = ["vice-screen-2026080314334376.png", "vice-screen-2026080314331378.png"];
 const animatedImages = ["262146.gif"];
 const paletteImages = [
@@ -125,7 +125,7 @@ try {
               });
             }));
             assert.deepEqual(inputs, [
-              ["129117.png"], phaseImages, animatedImages
+              ["9987665.png"], phaseImages, animatedImages
             ]);
             // Compares an element CRT-Geom Deluxe draws a picture in its own colors with the CPU renderer: readback
             // exactly, and the canvas's device pixels exactly or, drawn with WebGL, within the tolerance.
