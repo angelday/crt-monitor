@@ -19,7 +19,7 @@ The extension still owns the window, its controls, the saved settings, the clash
 
 - **License.** Aseprite's license lets people compile and modify it for their own use, not distribute the result. Build it on the user's computer, for that user, and don't upload or share the app or a modified copy of Aseprite's source. CRTDisplayKit is GPL-2.0-or-later.
 - **Aseprite.** Take the source of the release the user wants, with its submodules, and follow that release's own `INSTALL.md` for the compiler, CMake, Ninja, and Skia.
-- **The extension.** The user installs the normal release from [itch.io](https://angelday.itch.io/commodore-64-crt-monitor). Its `crt-monitor.lua` must mention `CRTMonitor`; an older one has no live view.
+- **The extension.** The user installs the normal release from [itch.io](https://angelday.itch.io/crt-monitor-for-aseprite). Its `crt-monitor.lua` must mention `CRTMonitor`; an older one has no live view.
 - **CRTDisplayKit.** Use the revision the extension's helper was built from, so that live and exported pictures match. `BUILD-INFO.txt` in the source archive beside the extension names it. The C++ core is in `Cpp/`, and [its README](https://github.com/angelday/CRTDisplayKit/blob/main/Cpp/README.md) covers building it.
 - **Platform.** This has been done on macOS, with Aseprite 1.3.18.7. Nothing in the design is limited to macOS except the native view in stage 6, but Windows and Linux are untested. Tell the user so.
 - **The user's own Aseprite.** Leave the installed copy alone and build beside it. Both use the same user folder, so run your tests with `ASEPRITE_USER_FOLDER` set to a temporary one.

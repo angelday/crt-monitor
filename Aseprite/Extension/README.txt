@@ -203,4 +203,4 @@ CRT Monitor is developed in the open at https://github.com/angelday/crt-monitor.
 Contact
 =======
 
-Support and updates: https://angelday.itch.io/commodore-64-crt-monitor
+Support and updates: https://angelday.itch.io/crt-monitor-for-aseprite

@@ -188,7 +188,7 @@ SHA-256: ${source_checksum}
 
 The source archive comes with this extension in ${release_name}.zip, the
 download on the release page:
-https://angelday.itch.io/commodore-64-crt-monitor
+https://angelday.itch.io/crt-monitor-for-aseprite
 
 The source archive is not installed into Aseprite.
 EOF
