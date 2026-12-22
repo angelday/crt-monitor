@@ -14,7 +14,7 @@ Web/scripts/component.sh check docs/assets/crt-monitor.js
 
 The generated banner carries the renderer notices. `assets/GPL-2.0.txt` is copied from `Licenses/GPL-2.0.txt`, and the page links to the source repository.
 
-The logo and the headings are drawn from two font sheets kept in `sources/`, each by its scripts beside it. They need Python 3 with [Pillow](https://pypi.org/project/pillow/), and write the images in place:
+The logos and the headings are drawn from two font sheets kept in `sources/`, each by its scripts beside it. They need Python 3 with [Pillow](https://pypi.org/project/pillow/), and write the images in place:
 
 ```sh
 python3 -m venv /tmp/crt-monitor-site
@@ -23,13 +23,22 @@ python3 -m venv /tmp/crt-monitor-site
 /tmp/crt-monitor-site/bin/python docs/sources/make-headlines.py
 ```
 
-`make-logo.py` writes the still logo in the first of `logo.js`'s ramps, with the margin above; keep the page's fallback size in step with the image's. The repository's `README.md` can't run `<crt-monitor>`, so it shows `assets/crt-monitor-logo-vice.png`, the still logo as the element draws it with VICE at `2x` on a ratio-2 display, flattened onto black: 1260x176 pixels, shown 630 wide. Capture it again from the element's `canvas` when the still logo changes. `make-headlines.py` lists every heading's lines; to add a heading, add it there, run the script, and give the page's heading the same text, its image, and the image's size, as the other headings have. Charsten has one case and no en dash, so a heading's letters draw in its lowercase and a dash stands for an en dash.
+`make-logo.py` writes the still logo in the first of `logo.js`'s ramps, with the margin above; keep the page's fallback size in step with the image's. `make-headlines.py` lists every heading's lines; to add a heading, add it there, run the script, and give the page's heading the same text, its image, and the image's size, as the other headings have. Charsten has one case and no en dash, so a heading's letters draw in its lowercase and a dash stands for an en dash.
+
+A README can't run `<crt-monitor>`, so this repository's and CRTDisplayKit's show pictures of their logos, on black in GitHub's dark theme and on white, with the ramps reversed, in its light theme. `make-logo.py` also writes the artwork of those, and `render-logos.mjs` draws it with VICE through the website's copy of the element, at `2x` on a ratio-2 display. It writes this repository's to `assets/crt-monitor-logo-vice.png` and `assets/crt-monitor-logo-vice-light.png`, and CRTDisplayKit's to `docs/` in the checkout beside this one, or the one `CRTDISPLAYKIT_DIR` names. The READMEs show them at half their pixel size, the width it prints. It uses the browser checks' Playwright:
+
+```sh
+npm ci --prefix Web/Verification/Runner
+export PLAYWRIGHT_BROWSERS_PATH=/tmp/crtdisplaykit-playwright-browsers
+npm run install:browsers --prefix Web/Verification/Runner
+node docs/sources/render-logos.mjs
+```
 
 The artwork comes from these sources, credited on the pages with the same links:
 
 | Artwork | Credit | Source |
 | --- | --- | --- |
-| `sources/user-disk-2-big-font.png`, the logo's font | User disk 2 by MAD of Xentrix, 1992 | [C64GFX image 9996915](https://c64gfx.com/image/9996915), from [CSDb release 129024](https://csdb.dk/release/?id=129024) |
+| `sources/user-disk-2-big-font.png`, the logos' font | User disk 2 by MAD of Xentrix, 1992 | [C64GFX image 9996915](https://c64gfx.com/image/9996915), from [CSDb release 129024](https://csdb.dk/release/?id=129024) |
 | `sources/charsten.png`, the headings' charset | Charsten by Grip of Onslaught, 2016 | [CSDb release 151359](https://csdb.dk/release/?id=151359) |
 | `examples/129117.png`, on the homepage | Strikeforce by Prowler, 2014 | [CSDb release 129117](https://csdb.dk/release/?id=129117) |
 | `examples/9987665.png`, the examples page's C64 artwork | Butterfly by Pal, from A Fayre Glow, 2025 | [C64GFX image 9987665](https://c64gfx.com/image/9987665), from [CSDb release 257562](https://csdb.dk/release/?id=257562) |
