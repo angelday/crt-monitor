@@ -14,6 +14,27 @@ Web/scripts/component.sh check docs/assets/crt-monitor.js
 
 The generated banner carries the renderer notices. `assets/GPL-2.0.txt` is copied from `Licenses/GPL-2.0.txt`, and the page links to the source repository.
 
+The logo and the headings are drawn from two font sheets kept in `sources/`, each by its scripts beside it. They need Python 3 with [Pillow](https://pypi.org/project/pillow/), and write the images in place:
+
+```sh
+python3 -m venv /tmp/crt-monitor-site
+/tmp/crt-monitor-site/bin/pip install pillow
+/tmp/crt-monitor-site/bin/python docs/sources/make-logo.py
+/tmp/crt-monitor-site/bin/python docs/sources/make-headlines.py
+```
+
+`make-logo.py` writes the still logo in the first of `logo.js`'s ramps, with the margin and the swing room above; keep its `SWING_ROOM` at least `logo.js`'s `WAVE.amplitude`, and the page's fallback size and the stylesheet's logo width in step with its width. `make-headlines.py` lists every heading's lines; to add a heading, add it there, run the script, and give the page's heading the same text, its image, and the image's size, as the other headings have. Charsten has one case and no en dash, so a heading's letters draw in its lowercase and a dash stands for an en dash.
+
+The artwork comes from these sources, credited on the pages with the same links:
+
+| Artwork | Credit | Source |
+| --- | --- | --- |
+| `sources/user-disk-2-big-font.png`, the logo's font | User disk 2 by MAD of Xentrix, 1992 | [C64GFX image 9996915](https://c64gfx.com/image/9996915), from [CSDb release 129024](https://csdb.dk/release/?id=129024) |
+| `sources/charsten.png`, the headings' charset | Charsten by Grip of Onslaught, 2016 | [CSDb release 151359](https://csdb.dk/release/?id=151359) |
+| `examples/129117.png`, on the homepage | Strikeforce by Prowler, 2014 | [CSDb release 129117](https://csdb.dk/release/?id=129117) |
+| `examples/9987665.png`, the examples page's C64 artwork | Butterfly by Pal, from A Fayre Glow, 2025 | [C64GFX image 9987665](https://c64gfx.com/image/9987665), from [CSDb release 257562](https://csdb.dk/release/?id=257562) |
+| `examples/vice-screen-*.png`, the interlaced pair | DeeKay of Crest, from Deus Ex Machina by Crest and Oxyron, 2000 | [CSDb release 11585](https://csdb.dk/release/?id=11585) |
+
 To preview, serve the repository root over HTTP and open `http://127.0.0.1:8765/docs/` or `http://127.0.0.1:8765/docs/examples/`:
 
 ```sh

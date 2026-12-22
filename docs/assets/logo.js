@@ -28,7 +28,7 @@ const WAVE = {
   end: 3 * CYCLE + 1500, // during the fourth ramp
   easeIn: 1400,
   easeOut: 1200,
-  amplitude: 8, // C64 pixels to either side, the black room the still logo has beside its letters
+  amplitude: 8, // C64 pixels to either side, at most the black room make-logo.py gives the still logo (SWING_ROOM)
   wavelength: 52, // raster lines
   period: 1000, // the time the wave takes to move down one wavelength
 };
