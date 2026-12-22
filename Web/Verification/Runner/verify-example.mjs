@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {chromium, webkit} from "playwright";
 import {createServer} from "node:http";
-import {readFile, writeFile, mkdir, copyFile} from "node:fs/promises";
+import {readFile, readdir, writeFile, mkdir, copyFile} from "node:fs/promises";
 import {resolve, extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
@@ -35,7 +35,9 @@ const screenshots = [
 ];
 const images = [...stillImages, ...phaseImages, ...animatedImages, ...paletteImages.map(image => image.name), ...screenshots.map(image => image.name)];
 const swatches = paletteImages.flatMap(image => ["input", "normalized"].map(kind => `palettes/${image.name.slice(0, -4)}-${kind}.png`));
-const assets = [...images, ...swatches, "pan-images.js"];
+// The headings' charset artwork, one PNG per heading.
+const headlines = (await readdir(resolve(examples, "headlines"))).filter(name => name.endsWith(".png")).map(name => "headlines/" + name);
+const assets = [...images, ...swatches, ...headlines, "pan-images.js"];
 await mkdir(output, {recursive: true});
 function command(name, args, cwd) {
   const result = spawnSync(name, args, {cwd, encoding: "utf8"});
@@ -46,6 +48,7 @@ const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination
 assert.ok(archive.files.every(file => file.path === "dist/crt-monitor.js" || ["README.md", "package.json"].includes(file.path)));
 const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
 await mkdir(resolve(consumer, "examples/palettes"), {recursive: true});
+await mkdir(resolve(consumer, "examples/headlines"), {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
 for (const file of ["index.html", ...assets]) {
@@ -163,7 +166,7 @@ try {
               "Neo Geo, SNES, and PAL Amiga screenshots must retain their corrected 2x render dimensions");
             // Every example names its renderer, and its C64 input where the source is one still image.
             assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("crt-monitor")].filter(element => {
-              const {pictureKind, hasC64Colors} = element.state.display, screenshot = Boolean(element.closest("#screenshots"));
+              const {pictureKind, hasC64Colors} = element.state.display, screenshot = Boolean(element.closest("#screenshots .comparison-images"));
               return element.getAttribute("renderer") !== (screenshot ? "crt-geom-deluxe" : "vice") || pictureKind !== (screenshot ? "rgb" : "c64") ||
                 hasC64Colors !== (screenshot ? null : true) || element.hasAttribute("input") !== (!screenshot && element.hasAttribute("src"));
             }).map(element => element.id || element.src)), []);
@@ -269,7 +272,8 @@ try {
             })), "Input and CRT crops must follow the same relative position after mouse and keyboard panning");
             const inspectors = [];
             assert.equal(await page.locator("main form").count(), 0, "Standalone control forms are removed");
-            assert.ok(await page.locator("crt-monitor").evaluateAll(elements => elements.every(element => element.hasAttribute("inspector"))));
+            // Every example has an inspector; the headlines are decorative.
+            assert.ok(await page.locator("crt-monitor:not(.headline *)").evaluateAll(elements => elements.every(element => element.hasAttribute("inspector"))));
             for (const [id, key, initial] of [["single-image", "viceBrightness", 100], ["deluxe", "crtGeomDeluxeBrightness", 1]]) {
               const element = page.locator("#" + id);
               const trigger = element.locator("button.artwork");

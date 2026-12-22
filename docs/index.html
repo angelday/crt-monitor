@@ -15,7 +15,7 @@
         <img slot="fallback" src="assets/crt-monitor-logo.gif" width="336" height="44" alt="CRT Monitor">
       </crt-monitor>
     </h1>
-    <p>Built on <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, CRT Monitor uses the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display.</p>
+    <p>Use the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display in your own apps and websites, or while browsing the web.</p>
     <p>Available as:</p>
     <ul>
       <li>a <a href="#web">web component</a> for displaying artwork on a webpage</li>
@@ -24,7 +24,7 @@
     </ul>
 
     <section aria-labelledby="web">
-      <h2 id="web">Web component</h2>
+      <h2 id="web" class="headline"><span class="visually-hidden">Web component</span><crt-monitor src="assets/headlines/web-component.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/web-component.png" width="108" height="20" alt=""></crt-monitor></h2>
       <figure>
         <crt-monitor src="examples/129117.png" renderer="vice" input="c64" inspector alt="Artwork from the C64 scene, depicting an eagle and a cobra, rendered with VICE's PAL CRT emulation">
           <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Original artwork from the C64 scene depicting an eagle and a cobra">
@@ -37,14 +37,14 @@
     </section>
 
     <section aria-labelledby="aseprite">
-      <h2 id="aseprite">CRT Monitor for Aseprite</h2>
+      <h2 id="aseprite" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite</span><crt-monitor src="assets/headlines/crt-monitor-for-aseprite.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/crt-monitor-for-aseprite.png" width="196" height="20" alt=""></crt-monitor></h2>
       <p>Preview your artwork in a CRT view while you edit in Aseprite. Each edit appears after a short delay: the view updates after you place a pixel or finish a brush stroke. It does not show strokes as you draw them, a limitation of Aseprite's standard extension system.</p>
       <p>Available for macOS, Windows, and Linux.</p>
       <p><a href="https://angelday.itch.io/commodore-64-crt-monitor">Get it from itch.io</a> or <a href="https://github.com/angelday/crt-monitor/tree/main/Aseprite/Extension">browse the source code</a></p>
     </section>
 
     <section aria-labelledby="aseprite-native">
-      <h2 id="aseprite-native">CRT Monitor for Aseprite – Native integration</h2>
+      <h2 id="aseprite-native" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite – Native integration</span><crt-monitor src="assets/headlines/native-integration.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/native-integration.png" width="212" height="40" alt=""></crt-monitor></h2>
       <p>When built directly into Aseprite, CRT Monitor previews your artwork in real time, including brush strokes before you release the mouse button. This requires a patched build of Aseprite.</p>
       <p>Currently available for macOS.</p>
       <p>The integration specification explains how to patch and build Aseprite yourself.</p>
@@ -52,13 +52,13 @@
     </section>
 
     <section aria-labelledby="browser">
-      <h2 id="browser">Browser extension</h2>
+      <h2 id="browser" class="headline"><span class="visually-hidden">Browser extension</span><crt-monitor src="assets/headlines/browser-extension.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/browser-extension.png" width="140" height="20" alt=""></crt-monitor></h2>
       <p>View C64 artwork with the C64's colors and CRT rendering while browsing C64GFX, CSDb, MobyGames, and Lemon64. The extension currently supports Safari on macOS.</p>
       <p><a href="https://github.com/angelday/crt-monitor/tree/main/Browser">Browser extension documentation</a></p>
     </section>
 
     <section aria-labelledby="displaykit">
-      <h2 id="displaykit">Built on CRTDisplayKit</h2>
+      <h2 id="displaykit" class="headline"><span class="visually-hidden">Built on CRTDisplayKit</span><crt-monitor src="assets/headlines/built-on-crtdisplaykit.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/built-on-crtdisplaykit.png" width="180" height="20" alt=""></crt-monitor></h2>
       <p>Every version uses <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, the shared engine for displaying artwork with a CRT effect. It supports VICE's PAL CRT emulation and MAME's CRT-Geom Deluxe renderer, and handles C64 color mapping, palettes, and display settings.</p>
     </section>
 
@@ -66,6 +66,7 @@
       <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
       <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
       <p>The logo uses the font from User disk 2 by MAD of Xentrix, 1992.</p>
+      <p>The headlines use the charset from Charsten by Grip of Onslaught, 2016.</p>
     </footer>
   </main>
 </body>

@@ -124,7 +124,7 @@ for (const viewport of document.querySelectorAll("#screenshots .pan-image")) {
   else image.addEventListener("load", () => enablePanning(viewport, viewport.closest(".comparison-images")), {once: true});
 }
 await customElements.whenDefined("crt-monitor");
-for (const picture of document.querySelectorAll("#screenshots crt-monitor")) {
+for (const picture of document.querySelectorAll("#screenshots .comparison-images crt-monitor")) {
   picture.ready.then(() => {
     const artwork = picture.shadowRoot.querySelector('[part~="artwork"]');
     if (artwork) enablePanning(artwork, picture.closest(".comparison-images"));

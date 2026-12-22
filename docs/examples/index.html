@@ -150,7 +150,7 @@
     }
 
     .comparison-section td:nth-child(2) img,
-    .comparison-section crt-monitor {
+    .comparison-section .comparison-images crt-monitor {
       width: var(--output-width, 450px);
       max-width: 100%;
     }
@@ -162,7 +162,7 @@
     }
 
     #screenshots .pan-image,
-    #screenshots crt-monitor::part(artwork) {
+    #screenshots .comparison-images crt-monitor::part(artwork) {
       height: var(--viewport-height);
       overflow: hidden;
       touch-action: none;
@@ -180,13 +180,13 @@
       max-width: none;
     }
 
-    #screenshots crt-monitor::part(canvas) {
+    #screenshots .comparison-images crt-monitor::part(canvas) {
       width: calc(var(--output-width) * 5 / 3);
       max-width: none;
     }
 
     #screenshots .pan-image[data-dragging],
-    #screenshots crt-monitor::part(artwork):active {
+    #screenshots .comparison-images crt-monitor::part(artwork):active {
       cursor: grabbing;
     }
 
@@ -201,13 +201,12 @@
   <main>
     <p><a href="../">CRT Monitor</a> · <a href="https://github.com/angelday/crt-monitor/tree/main/Web">Web component
         documentation</a></p>
-    <h1>CRT Monitor web component</h1>
+    <h1 class="headline"><span class="visually-hidden">CRT Monitor web component</span><crt-monitor src="headlines/crt-monitor-web-component.png" renderer="vice" input="c64" output="3x" alt="" aria-hidden="true"><img slot="fallback" src="headlines/crt-monitor-web-component.png" width="204" height="20" alt=""></crt-monitor></h1>
 
-    <h2>How to use</h2>
-    <p>Just load <code>crt-monitor.js</code> from the project's website as shown below, and add a
-      <code>&lt;crt-monitor&gt;</code> element pointing to a PNG or GIF image. The component picks a CRT effect
-      to suit the image, or you can choose one by setting <code>renderer</code> to <code>vice</code> or
-      <code>crt-geom-deluxe</code>. The <a
+    <h2 class="headline"><span class="visually-hidden">How to use</span><crt-monitor src="headlines/how-to-use.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/how-to-use.png" width="84" height="20" alt=""></crt-monitor></h2>
+    <p>Add a <code>&lt;crt-monitor&gt;</code> element pointing to a PNG or GIF image. You can set
+      <code>renderer</code> to <code>vice</code> or <code>crt-geom-deluxe</code>, or let the component pick one based
+      on the image's colors: VICE for C64 artwork, CRT-Geom Deluxe for anything else. The <a
         href="https://github.com/angelday/crt-monitor/tree/main/Web">guide</a> lists every attribute, property, and
       event. The examples below cover the most common uses.
     </p>
@@ -223,7 +222,7 @@
     </nav>
 
     <section id="c64-artwork">
-      <h2>C64 artwork</h2>
+      <h2 class="headline"><span class="visually-hidden">C64 artwork</span><crt-monitor src="headlines/c64-artwork.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/c64-artwork.png" width="92" height="20" alt=""></crt-monitor></h2>
       <p>Set <code>input="c64"</code> to map an image to the C64's color palette and show it with the C64's pixel
         proportions. The image can have up to sixteen visible colors and no partially transparent pixels.
         <code>renderer="vice"</code> then draws it with the VICE emulator's PAL CRT effect. Without these attributes, the
@@ -249,7 +248,7 @@
     </section>
 
     <section id="interlaced-artwork" class="laced-example">
-      <h2>Interlaced C64 artwork</h2>
+      <h2 class="headline"><span class="visually-hidden">Interlaced C64 artwork</span><crt-monitor src="headlines/interlaced-c64-artwork.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/interlaced-c64-artwork.png" width="180" height="20" alt=""></crt-monitor></h2>
       <p>CRT Monitor also supports interlaced images. Interlaced artwork alternates between two images to simulate
         colors and detail that the C64 cannot display in a single frame. Interlaced pairs are always C64 artwork, so they
         need no <code>input</code>. The component alternates between the two phases
@@ -309,7 +308,7 @@
     </section>
 
     <section id="animated-artwork">
-      <h2>Animated C64 artwork</h2>
+      <h2 class="headline"><span class="visually-hidden">Animated C64 artwork</span><crt-monitor src="headlines/animated-c64-artwork.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/animated-c64-artwork.png" width="164" height="20" alt=""></crt-monitor></h2>
       <p>CRT Monitor plays animated GIFs. It reads the frames together, so when their colors look like the C64's, every
         frame maps to the C64's palette the same way and the whole animation plays through VICE. Each frame shows for as
         long as the GIF says and the animation repeats as often as the GIF asks, as the browser shows the GIF itself.
@@ -334,7 +333,7 @@
     </section>
 
     <section id="palette-comparison" class="comparison-section">
-      <h2>C64 palette normalization</h2>
+      <h2 class="headline"><span class="visually-hidden">C64 palette normalization</span><crt-monitor src="headlines/c64-palette-normalization.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/c64-palette-normalization.png" width="204" height="20" alt=""></crt-monitor></h2>
       <p>C64 screenshots can use different color palettes depending on the emulator and its settings.
         With <code>input="c64"</code>, <code>&lt;crt-monitor&gt;</code> recognizes known palettes exactly and maps
         unfamiliar ones by color similarity. VICE then renders the normalized colors consistently, regardless of the
@@ -429,7 +428,7 @@
     </section>
 
     <section id="screenshots" class="comparison-section">
-      <h2>Arcade and 16-bit artwork</h2>
+      <h2 class="headline"><span class="visually-hidden">Arcade and 16-bit artwork</span><crt-monitor src="headlines/arcade-and-16-bit-artwork.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="headlines/arcade-and-16-bit-artwork.png" width="204" height="20" alt=""></crt-monitor></h2>
       <p>CRT Monitor also supports arcade graphics and artwork from a variety of 16-bit systems, including the Neo Geo,
         Super Nintendo (SNES), Sega Mega Drive (Genesis), and Commodore Amiga. It also supports VGA graphics from PCs.
       </p>
@@ -623,6 +622,7 @@
       <p>Metal Slug: Super Vehicle-001 © 1996 Nazca Corporation. The Legend of Zelda: A Link to the Past © 1991, 1992
         Nintendo. Shadow of the Beast © 1989 Psygnosis / Reflections. Screenshots from <a
           href="https://www.mobygames.com/">MobyGames</a>.</p>
+      <p>The headlines use the charset from Charsten by Grip of Onslaught, 2016.</p>
     </footer>
   </main>
 </body>
