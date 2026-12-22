@@ -1,10 +1,10 @@
 # CRT Monitor for Aseprite: Native Integration
 
-This is a guide for a coding agent, or a developer, who builds Aseprite from source on a user's own computer with CRT Monitor's live view inside it. It says what to build, what has to match, where the difficulties are, and how to check each stage. It doesn't prescribe the code: Aseprite changes between releases, so read the source you have and decide where each part belongs.
+This is a guide for a coding agent, or a developer, who builds Aseprite from source on a user's own computer with CRT Monitor's live view inside it. It says what to build, what has to match, where the difficulties are, and how to check each stage. It doesn't prescribe the code: Aseprite changes between releases, so read the source you have and decide where each part belongs. Read the whole guide before starting, and ask the user about anything it leaves to them.
 
 The [CRT Monitor for Aseprite](Extension/src/README.md) extension normally renders through `crtdisplaykit`, a helper program it runs after each edit, so the monitor shows a stroke only once it is finished. With [CRTDisplayKit](https://github.com/angelday/CRTDisplayKit) compiled into Aseprite, the same picture is rendered in process and follows the stroke while it is being drawn.
 
-The extension needs no changes. It looks for a `CRTMonitor` table in Aseprite's Lua API. When it finds one, it shows the native view; otherwise it uses the helper. Your work is the Aseprite side of that API.
+The extension needs no changes. It looks for a `CRTMonitor` table in Aseprite's Lua API. When it finds one, it shows the native view; otherwise it uses the helper. Your work is the Aseprite side of that API, and an app that carries the extension inside it, so the user has nothing to install.
 
 ## What the User Gets
 
@@ -12,17 +12,17 @@ The extension needs no changes. It looks for a `CRTMonitor` table in Aseprite's 
 - Pinch and wheel zoom, dragging to pan, and **Center**, which follows the editor as Aseprite's Preview window does.
 - Laced pictures play live, both phases following the stroke.
 - **CRT options** dock beside the picture.
+- One app with the extension built in, a release of it whose helper matches the live view.
 
 The extension still owns the window, its controls, the saved settings, the clash checks, and export. Export always goes through the helper, which is why the live picture has to match the helper's.
 
 ## Before You Start
 
 - **License.** Aseprite's license lets people compile and modify it for their own use, not distribute the result. Build it on the user's computer, for that user, and don't upload or share the app or a modified copy of Aseprite's source. CRTDisplayKit is GPL-2.0-or-later.
-- **Aseprite.** Take the source of the release the user wants, with its submodules, and follow that release's own `INSTALL.md` for the compiler, CMake, Ninja, and Skia.
-- **The extension.** The user installs the normal release from [itch.io](https://angelday.itch.io/crt-monitor-for-aseprite). Its `crt-monitor.lua` must mention `CRTMonitor`; an older one has no live view.
-- **CRTDisplayKit.** Use the revision the extension's helper was built from, so that live and exported pictures match. `BUILD-INFO.txt` in the source archive beside the extension names it. The C++ core is in `Cpp/`, and [its README](https://github.com/angelday/CRTDisplayKit/blob/main/Cpp/README.md) covers building it.
-- **Platform.** This has been done on macOS, with Aseprite 1.3.18.7. Nothing in the design is limited to macOS except the native view in stage 6, but Windows and Linux are untested. Tell the user so.
-- **The user's own Aseprite.** Leave the installed copy alone and build beside it. Both use the same user folder, so run your tests with `ASEPRITE_USER_FOLDER` set to a temporary one.
+- **Aseprite.** Build Aseprite v1.3.18.7, the release this integration has been done with. Take its source, with its submodules, and follow its own `INSTALL.md` for the compiler, CMake, Ninja, and Skia. Use another release only if the user asks for one, and tell them it is untested.
+- **The extension and CRTDisplayKit.** [`Extension/releases.txt`](Extension/releases.txt) lists each release of the extension with the commit of this repository it was built from and the CRTDisplayKit revision of its helper. Use the last line: the extension from this repository at that commit, and CRTDisplayKit at that revision, so that the live picture matches the helper's, which Export writes. CRTDisplayKit's C++ core is in `Cpp/`, and [its README](https://github.com/angelday/CRTDisplayKit/blob/main/Cpp/README.md) covers building it.
+- **Platform.** This has been done on macOS. Nothing in the design is limited to macOS except the native view in stage 6, but Windows and Linux are untested. Tell the user so.
+- **The user's own Aseprite.** Leave any installed copy alone and build beside it, as an app with its own name. Both use the same user folder, so run your tests with `ASEPRITE_USER_FOLDER` set to a temporary one.
 
 Put the integration behind a build option, and prefer adding code to changing Aseprite's. Without the option Aseprite should build exactly as before, and a small, additive change is much easier to move to the next release.
 
@@ -84,11 +84,18 @@ An image argument is what the extension would save for the helper: an indexed im
 
 ## Stages
 
-Each stage leaves something that works and can be checked. Finish one before starting the next. After stage 5 the user has the main thing, a monitor that follows the brush; stages 6 and 7 complete it.
+Each stage leaves something that works and can be checked. Finish one, including its check, before starting the next. After stage 5 the user has the main thing, a monitor that follows the brush; stages 6 and 7 complete it.
 
-### 1. Build Aseprite Unmodified
+### 1. Build Aseprite with the Extension Inside
 
-Build and start the plain source first, so a toolchain problem can't be mistaken for one of yours.
+Build and start the plain source first, so a toolchain problem can't be mistaken for one of yours. Then put the extension in the app.
+
+- Aseprite loads every extension in its own `data/extensions` folder, as it loads its theme and palettes, and doesn't let the user uninstall them. Put the extension there as a release lays it out: the files `Aseprite/Scripts/package-release.sh` puts in the extension at the pinned commit, with their license notices, and the helper under `bin/`. A local build needs no signing and no `SOURCE.txt`.
+- Build the helper from the pinned CRTDisplayKit as a release does: CRTDisplayKit's Swift `crtdisplaykit` product, with its resource bundle, on macOS, and its C++ CLI elsewhere. The comparisons in later stages use it too.
+- Make placing the extension part of the build, so that every build of the app carries it.
+- Aseprite also loads the user folder's extensions, without checking names. If the user has the extension installed in their regular Aseprite, the app would run both copies. Have the app load only its own copy of an extension it carries, behind the build option like the rest of the integration.
+
+**Check:** in a headless run with a temporary user folder, the extension loads from the app, and its helper renders a sample picture. Add a copy of the extension to that user folder, and only the app's copy loads.
 
 ### 2. Render in Process
 
@@ -160,7 +167,7 @@ Set `laced = true` when it works.
 
 - The comparisons from stages 2, 3, and 7 pass, in a script the user can run again after an update.
 - Aseprite still builds and works without the option, and other extensions are unaffected.
-- With the extension installed, the monitor's title reads **CRT Monitor Native**, and **Export → Save as rendered PNG** matches the live picture.
+- In the app, the monitor's title reads **CRT Monitor Native**, and **Export → Save as rendered PNG** matches the live picture.
 - The user has tried what a script can't: drawing, zooming, moving windows over the monitor, and flicker. Say which of these you couldn't check yourself.
 
-Then tell the user where the built app is, that it shares its settings with their regular Aseprite, that it is for their own use only, and how to build it again. For a newer Aseprite, start from its fresh source, move the changes over, and repeat the checks.
+Then tell the user where the built app is, which checks passed, that it has the extension inside and shares its settings with their regular Aseprite, that it is for their own use only, and how to build it again. To update the extension, build again from the new last line of `releases.txt`. For a newer Aseprite, start from its fresh source, move the changes over, and repeat the checks.

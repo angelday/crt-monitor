@@ -51,7 +51,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 
 ## Native integration
 
-- `Aseprite/NATIVE-INTEGRATION.md` guides another coding agent through the integration. Keep it general: goals, difficulties, and checks for each stage, with only the `CRTMonitor` Lua API exact. Leave out Aseprite's line numbers, file hashes, and member names, pinned versions, and the integration's own declarations. Never copy Aseprite's own code, art, or a build into this repository; Aseprite's license forbids distributing a built Aseprite.
+- `Aseprite/NATIVE-INTEGRATION.md` guides another coding agent through the integration. Keep it general: goals, difficulties, and checks for each stage, with only the `CRTMonitor` Lua API exact. Leave out Aseprite's line numbers, file hashes, and member names, and the integration's own declarations. Its one pinned version is the Aseprite release in Before You Start, the one the integration has been done with; the extension and CRTDisplayKit come from `Aseprite/Extension/releases.txt`. Never copy Aseprite's own code, art, or a build into this repository; Aseprite's license forbids distributing a built Aseprite.
 
 ## Verification boundary
 
@@ -75,6 +75,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 - Run a release script only when the user asks for a build or release: `Aseprite/Scripts/package-release.sh` for the Aseprite extension, `Browser/Safari/Scripts/package-release.sh` for CRT Monitor for Safari.
 - `Aseprite/Scripts/package-release.sh` builds the packages from a CRTDisplayKit checkout at `../CRTDisplayKit`, or the one `CRTDISPLAYKIT_DIR` names, and signs the macOS helper with a Developer ID Application certificate.
 - Each public Aseprite release zip carries the extension and its matching `*-source.zip` side by side; keep license notices and source instructions in the extension.
+- `Aseprite/Scripts/package-release.sh` records each version in `Aseprite/Extension/releases.txt`, with the commit of this repository and the CRTDisplayKit revision it was built from; a native build bundles the release on its last line. Commit the release first, build from clean checkouts whose commits are pushed, and commit the file once the release is published.
 - For macOS tests, run `Aseprite/Scripts/package-release.sh` without arguments, which makes a macOS-only release. For Windows or Linux tests, build with both `--windows-helper=<crtdisplaykit-jobs.exe>` and `--linux-helper=<crtdisplaykit>` from the same CRTDisplayKit checkout.
 - Committed copies (`Web/vendor/crtdisplaykit.js`, `Browser/WebExtension/crt-monitor.js`, `docs/assets/crt-monitor.js`) should match commits: commit the change they are built from first, then rebuild the copy and commit it.
 

@@ -62,6 +62,7 @@ Aseprite/
     Tests/               Lua tests, run with lua from the repository root
     Distribution/        sample pictures that come with each release
     README.txt           the guide, with the changelog, that ships with the extension
+    releases.txt         each release's commit and CRTDisplayKit revision, for native builds
   Scripts/
     package-release.sh   builds the extension's release packages
   NATIVE-INTEGRATION.md  the guide to building the monitor's live view into Aseprite

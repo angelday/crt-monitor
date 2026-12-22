@@ -10,6 +10,9 @@ extension_root="${repository_root}/Aseprite/Extension/src"
 output_directory="${repository_root}/Aseprite/Extension/Distribution"
 # The customer guide, with the changelog, that every package and release carries.
 customer_readme="${repository_root}/Aseprite/Extension/README.txt"
+# Each release's commit of this repository and CRTDisplayKit revision, public
+# so that a native build can bundle the release from source.
+releases_file="${repository_root}/Aseprite/Extension/releases.txt"
 signing_identity="${CRT_MONITOR_SIGNING_IDENTITY:-}"
 
 # The package is for macOS unless it also gets both C++ helpers, built from the
@@ -66,6 +69,13 @@ elif [[ "${signing_identity}" != Developer\ ID\ Application:* ]]; then
   print -u2 "CRT_MONITOR_SIGNING_IDENTITY must name a Developer ID Application certificate."
   exit 1
 fi
+
+displaykit_revision="$(git -C "${displaykit_package}" rev-parse HEAD)"
+displaykit_modified=false
+[[ -n "$(git -C "${displaykit_package}" status --porcelain)" ]] && displaykit_modified=true
+repository_commit="$(git -C "${repository_root}" rev-parse HEAD)"
+repository_modified=false
+[[ -n "$(git -C "${repository_root}" status --porcelain -- Aseprite ':!Aseprite/Extension/releases.txt' Licenses)" ]] && repository_modified=true
 
 release_temporary_directory="$(mktemp -d /tmp/crt-monitor-release.XXXXXX)"
 trap 'rm -rf "${release_temporary_directory}"' EXIT
@@ -163,8 +173,8 @@ cp -R "${staging_directory}/licenses" "${source_staging_directory}/"
 {
   print "CRT Monitor ${extension_version}"
   print "Extension: ${output_archive:t}"
-  print "CRTDisplayKit revision: $(git -C "${displaykit_package}" rev-parse HEAD)"
-  if [[ -n "$(git -C "${displaykit_package}" status --porcelain)" ]]; then
+  print "CRTDisplayKit revision: ${displaykit_revision}"
+  if [[ "${displaykit_modified}" == true ]]; then
     print "CRTDisplayKit working tree: modified; this archive contains the build inputs."
   fi
   print ""
@@ -223,3 +233,24 @@ unzip -q "${release_archive}" -d "${unpacked_directory}"
 print "Created release ${release_archive}"
 print "Unpacked it to ${unpacked_directory}"
 print "Publish ${release_archive:t}: it holds the extension, its matching source, README.txt, and the samples."
+
+# Record this version's commits, replacing an earlier build's. Only commits
+# anyone can fetch are worth recording.
+if [[ "${repository_modified}" == true ]]; then
+  print -u2 "Not recorded in ${releases_file:t}: Aseprite/ or Licenses/ has uncommitted changes, so no commit matches this build."
+elif [[ "${displaykit_modified}" == true ]]; then
+  print -u2 "Not recorded in ${releases_file:t}: the CRTDisplayKit checkout has uncommitted changes, so no revision matches this build."
+else
+  {
+    grep -v -E "^${extension_version//./\.}[[:space:]]" "${releases_file}" || true
+    print "${extension_version}\t${repository_commit}\t${displaykit_revision}"
+  } > "${release_temporary_directory}/releases.txt"
+  mv -f "${release_temporary_directory}/releases.txt" "${releases_file}"
+  print "Recorded ${extension_version} in ${releases_file}; commit it once the release is published."
+  if [[ -z "$(git -C "${repository_root}" branch -r --contains "${repository_commit}" 2>/dev/null)" ]]; then
+    print -u2 "${repository_commit} is on no remote branch yet: push it before publishing this release."
+  fi
+  if [[ -z "$(git -C "${displaykit_package}" branch -r --contains "${displaykit_revision}" 2>/dev/null)" ]]; then
+    print -u2 "CRTDisplayKit ${displaykit_revision} is on no remote branch yet: push it before publishing this release."
+  fi
+fi

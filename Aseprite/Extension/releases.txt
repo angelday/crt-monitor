@@ -1,0 +1,3 @@
+# Each release of CRT Monitor for Aseprite: its version, the commit of this repository it was built from, and the CRTDisplayKit revision of its helpers.
+# Aseprite/Scripts/package-release.sh writes each line. A native build bundles the release on the last line.
+2.0.1	2d1e244689c0d01f3c8b24755f7e0dcc7a6f25fc	070d686c35438e5d18278446b003c167c2c3807c
