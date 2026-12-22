@@ -162,7 +162,7 @@ try {
               }
               return frames;
             }, screenshots);
-            assert.deepEqual(ownColors.map(frame => [frame.width, frame.height]), [[655, 448], [655, 448], [655, 448], [586, 448], [586, 448], [666, 400], [666, 400]],
+            assert.deepEqual(ownColors.map(frame => [frame.width, frame.height]), [[622, 448], [622, 448], [622, 448], [586, 448], [586, 448], [666, 400], [666, 400]],
               "Neo Geo, SNES, and PAL Amiga screenshots must retain their corrected 2x render dimensions");
             // Every example names its renderer, and its C64 input where the source is one still image.
             assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("crt-monitor")].filter(element => {

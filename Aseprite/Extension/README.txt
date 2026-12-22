@@ -150,7 +150,7 @@ CRT Monitor comes with pictures to try it on, in the samples folder next to this
 
 - flimbos-quest-c64.png: the loading screen of Flimbo's Quest (System 3, 1990), a 320×200 Multicolor picture. Open it, press "Ctrl+Shift+M", and choose VICE (Commodore 64) with "Bitmap mode → Multicolor".
 - olatunji-lace1.png and olatunji-lace2.png: "Olatunji" by Electric (2001), a laced pair. Choose "File → Import → Import Laced Pair..." and pick both (see Laced pictures above).
-- metal-slug-arcade.png: Metal Slug (SNK, 1996), 320×224. Choose MAME (Arcade), then set "CRT options → Pixel aspect" to Neo Geo.
+- metal-slug-arcade.png: Metal Slug (SNK, 1996), 304×224. Choose MAME (Arcade), then set "CRT options → Pixel aspect" to Neo Geo.
 - shadow-of-the-beast-amiga.png: Shadow of the Beast on the Amiga (Psygnosis, 1989), 320×200. Choose MAME (Arcade), then set "CRT options → Pixel aspect" to Amiga PAL.
 
 Changelog
