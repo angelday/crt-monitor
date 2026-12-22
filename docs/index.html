@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <script type="module" src="assets/crt-monitor.js"></script>
   <script type="module" src="assets/logo.js"></script>
+  <script type="module" src="assets/copy.js"></script>
 </head>
 <body>
   <main>
@@ -41,15 +42,22 @@
       <h2 id="aseprite" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite</span><crt-monitor src="assets/headlines/crt-monitor-for-aseprite.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/crt-monitor-for-aseprite.png" width="196" height="20" alt=""></crt-monitor></h2>
       <p>Preview your artwork in a CRT view while you edit in Aseprite. Each edit appears after a short delay: the view updates after you place a pixel or finish a brush stroke. It does not show strokes as you draw them, a limitation of Aseprite's standard extension system.</p>
       <p>Available for macOS, Windows, and Linux.</p>
-      <p><a href="https://angelday.itch.io/crt-monitor-for-aseprite">Get it from itch.io</a></p>
+      <p><a href="https://angelday.itch.io/crt-monitor-for-aseprite" target="_blank" rel="noopener">Get it from itch.io</a></p>
     </section>
 
     <section aria-labelledby="aseprite-native">
       <h2 id="aseprite-native" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite – Native integration</span><crt-monitor src="assets/headlines/native-integration.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/native-integration.png" width="212" height="40" alt=""></crt-monitor></h2>
-      <p>When built directly into Aseprite, CRT Monitor previews your artwork in real time, including brush strokes before you release the mouse button. This requires a patched build of Aseprite.</p>
+      <p>Integrate CRT Monitor into Aseprite as a first-class citizen. CRT Monitor then previews your artwork in real time as you draw or move layers: every stroke shows up rendered in the monitor while you're still drawing it, not after you let go. The perfect way to create and preview pixel art.</p>
+      <p>Aseprite's license lets you compile the app yourself for your own use, so we have written a guide for a programmer, or better yet, an AI agent, on how to build CRT Monitor into Aseprite. We can't offer help or support with the build itself. The guide is intentionally high level, describing only what you need to know.</p>
       <p>Currently available for macOS.</p>
-      <p>The integration guide takes a coding agent, or a developer, through building it into Aseprite on your own computer.</p>
-      <p><a href="https://github.com/angelday/crt-monitor/blob/main/Aseprite/NATIVE-INTEGRATION.md">Read the native integration guide</a></p>
+      <p>Just paste this prompt into a coding agent, and it will do the rest:</p>
+      <div class="prompt">
+        <pre><code id="native-prompt">Build Aseprite from source on this computer with CRT Monitor's native live view. Follow this guide: <a href="https://raw.githubusercontent.com/angelday/crt-monitor/main/Aseprite/NATIVE-INTEGRATION.md">https://raw.githubusercontent.com/angelday/crt-monitor/main/Aseprite/NATIVE-INTEGRATION.md</a></code></pre>
+        <button type="button" data-copy="native-prompt" aria-label="Copy prompt" title="Copy prompt" hidden>
+          <svg class="copy-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v5a1.5 1.5 0 0 0 1.5 1.5h.5"/></svg>
+          <svg class="copied-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>
+        </button>
+      </div>
     </section>
 
     <section aria-labelledby="browser">

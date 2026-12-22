@@ -119,6 +119,80 @@ pre mark {
   box-shadow: 0 0 0 2px #1d2350;
 }
 
+/* A prompt is prose to paste into a coding agent, so it wraps instead of scrolling. Its copy button sits in the top
+   right corner, and the text keeps clear of it. */
+.prompt {
+  position: relative;
+}
+
+.prompt pre a,
+.prompt pre a:visited {
+  color: #fff;
+  text-decoration: underline;
+  transition: color 150ms;
+}
+
+.prompt pre a:hover {
+  color: #c4ccff;
+}
+
+.prompt pre {
+  padding-right: 52px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--page-text-muted);
+  cursor: pointer;
+}
+
+.prompt button[hidden] {
+  display: none;
+}
+
+.prompt button:hover {
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+}
+
+.prompt button.copied {
+  color: var(--page-link);
+}
+
+.prompt svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.prompt .copied-glyph,
+.prompt button.copied .copy-glyph {
+  display: none;
+}
+
+.prompt button.copied .copied-glyph {
+  display: block;
+}
+
+.prompt button:focus-visible {
+  outline: 2px solid var(--page-link);
+  outline-offset: 2px;
+}
+
 figure {
   margin: 24px 0;
 }
