@@ -18,7 +18,7 @@ $$$$ $$$$ $$$$  $$$$ $$$$  $$$$ $$$$  $$$$       $$$$  $$$$ $$$$  $$$$ $$$$
                       |    `--' |       `--' `--' `--' |    |    | `-' `--'
 
 CRT Monitor for Aseprite
-Version 2.1
+Version 2.0.1, released 2026-12-22
 
 Pixel art CRT monitor view right within Aseprite
 Supports Commodore 64 hires/multicolor and Arcade artworks
@@ -63,7 +63,7 @@ With VICE, choose "Bitmap mode → Multicolor" or "Hires", then choose how to ha
 - Remap palette to VICE destructively remaps your artwork to VICE's default colors. The 16-color limit applies across all layers and frames, including hidden layers and references. For layered artwork, try flattening a copy first so the original stays editable. Later calibration changes update the document's C64 palette.
 - Your own palette preserves your pixels and palette for a non-destructive preview. Previews with more than 16 colors are shown without CRT effects. Calibration affects only the CRT Monitor preview.
 
-In both modes, CRT Monitor saves its settings with the .aseprite document and restores them the next time you open the monitor. The Document Info window identifies the current mode as VICE palette or Your own palette. Documents set up with an earlier version keep their palette mode, bitmap mode, and monitor settings, and start from VICE's default picture settings. The monitor title shows CRT Monitor v2.1.
+In both modes, CRT Monitor saves its settings with the .aseprite document and restores them the next time you open the monitor. The Document Info window identifies the current mode as VICE palette or Your own palette. Documents set up with an earlier version keep their palette mode, bitmap mode, and monitor settings, and start from VICE's default picture settings. The monitor title shows CRT Monitor v2.0.1.
 
 In Multicolor, the monitor shows each pixel double-wide when your document is 160 pixels wide or uses "Sprite → Properties... → Pixel Aspect Ratio → Double-wide Pixels (2:1)". Change the pixel aspect ratio there to change how the monitor shows your artwork; Hires always shows pixels at their own width.
 
@@ -151,7 +151,7 @@ CRT Monitor comes with pictures to try it on, in the samples folder next to this
 Changelog
 =========
 
-2.1
+2.0.1 (2026-12-22)
 
 - Pinch or use the mouse wheel over the preview to zoom, then drag to pan. Default zoom takes you back to 100%, and PNGs still export at the 2x or 3x output size you selected.
 - 2:1 pixels now come from your document. In Multicolor, the monitor shows pixels double-wide when the canvas is 160 pixels wide or "Sprite → Properties... → Pixel Aspect Ratio" is set to Double-wide Pixels (2:1). The 2:1 pixels checkbox is gone from First-Time Document Setup and the monitor, and a choice saved with an earlier version no longer applies.

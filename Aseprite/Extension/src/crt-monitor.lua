@@ -27,7 +27,7 @@ local C64Bitmap = nil
 -- Aseprite's preferences for this extension; viceExecutable holds the VICE
 -- program the user chose when it was not found.
 local extensionPreferences = {}
-local extensionVersion = "2.1"
+local extensionVersion = "2.0.1"
 local authorWebsite = "https://jozsefschaffer.com/"
 local extensionPropertyKey = "jozsefschaffer/c64-picture-workshop"
 -- 2 holds VICE's settings. Version 1 held Colodore's, which do not carry
