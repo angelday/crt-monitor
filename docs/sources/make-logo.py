@@ -28,8 +28,6 @@ TEXT = "CRT MONITOR"
 GAP, SPACE, HEIGHT = 2, 14, 40
 # Black around the letters, so VICE has a column past the last pixel.
 MARGIN = 2
-# More black on each side for the tech-tech to swing into: logo.js's WAVE.amplitude, which must not exceed it.
-SWING_ROOM = 8
 
 
 def main():
@@ -41,11 +39,10 @@ def main():
     pixels = sheet.load()
 
     width = sum(SPACE if ch == " " else GLYPHS[ch][2] + GAP for ch in TEXT) - GAP
-    side = MARGIN + SWING_ROOM
-    logo = Image.new("P", (width + 2 * side, HEIGHT + 2 * MARGIN), BLACK)
+    logo = Image.new("P", (width + 2 * MARGIN, HEIGHT + 2 * MARGIN), BLACK)
     logo.putpalette([channel for color in C64 for channel in (color >> 16, (color >> 8) & 255, color & 255)])
     out = logo.load()
-    x = side
+    x = MARGIN
     for ch in TEXT:
         if ch == " ":
             x += SPACE

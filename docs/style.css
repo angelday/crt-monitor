@@ -26,12 +26,13 @@ h1 crt-monitor {
   width: 100%;
 }
 
-/* The homepage's logo has 8 black pixels on both sides of its 336 for the tech-tech to swing into: they hang outside
-   the column, so the letters keep their size and line up with the text. */
+/* The frames logo.js draws have black on both sides for the tech-tech to swing into, and it sets --swing-room to each
+   side's part of the still logo's width. They hang outside the column, so the letters keep their size and line up with
+   the text. */
 h1:not(.headline) crt-monitor {
-  width: calc(100% * 352 / 336);
+  width: calc(100% * (1 + 2 * var(--swing-room, 0)));
   max-width: none;
-  margin-inline: calc(100% * -8 / 336);
+  margin-inline: calc(-100% * var(--swing-room, 0));
 }
 
 /* The logo and headlines are C64 screens on black: lighten lets the page's gray show through wherever the screen is

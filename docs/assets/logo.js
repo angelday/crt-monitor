@@ -28,7 +28,7 @@ const WAVE = {
   end: 3 * CYCLE + 1500, // during the fourth ramp
   easeIn: 1400,
   easeOut: 1200,
-  amplitude: 8, // C64 pixels to either side, at most the black room make-logo.py gives the still logo (SWING_ROOM)
+  amplitude: 8, // C64 pixels to either side
   wavelength: 52, // raster lines
   period: 1000, // the time the wave takes to move down one wavelength
 };
@@ -78,13 +78,16 @@ async function readLogo(url) {
   return { width, height, steps };
 }
 
-function drawFrame({ width, height, steps }, { ramp, level }, offsets) {
+// A frame is wider than the still logo: it has black on both sides for the tech-tech to swing into.
+function drawFrame({ width: logoWidth, height, steps }, { ramp, level }, offsets) {
+  const room = WAVE.amplitude;
+  const width = logoWidth + 2 * room;
   const colors = [...RAMPS[ramp], BLACK];
   const rgba = new Uint8ClampedArray(4 * width * height);
   for (let y = 0, o = 0; y < height; y++) {
     for (let x = 0; x < width; x++, o += 4) {
-      const from = x - offsets[y];
-      const step = from >= 0 && from < width ? steps[y * width + from] : 3;
+      const from = x - room - offsets[y];
+      const step = from >= 0 && from < logoWidth ? steps[y * logoWidth + from] : 3;
       const color = colors[Math.min(3, step + level)];
       rgba[o] = color >> 16;
       rgba[o + 1] = (color >> 8) & 255;
@@ -100,6 +103,13 @@ async function animate(element) {
   const [logo] = await Promise.all([readLogo(src), element.ready]);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let visible = true, request = null, start = null, shown = "";
+
+  // The stylesheet hangs a frame's black sides outside the text column, so the letters stay where the still logo has
+  // them. The render event comes as the canvas changes, so the picture and its place change together.
+  element.addEventListener("render", ({ detail }) => {
+    if (detail.reason !== "source") return;
+    element.style.setProperty("--swing-room", element.src ? 0 : WAVE.amplitude / logo.width);
+  });
 
   const draw = now => {
     request = requestAnimationFrame(draw);
