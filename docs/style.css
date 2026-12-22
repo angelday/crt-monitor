@@ -1,8 +1,10 @@
 :root {
   --page-background: #181818;
   --page-text: #d6d6d6;
+  --page-text-muted: #a0a0a0;
   --page-link: #8c9bff;
   --page-panel: #282828;
+  --page-rule: #3c3c3c;
   color-scheme: dark;
   background: var(--page-background);
   color: var(--page-text);
@@ -141,6 +143,9 @@ figcaption {
 
 footer {
   margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--page-rule);
+  color: var(--page-text-muted);
   font-size: 0.875rem;
 }
 
