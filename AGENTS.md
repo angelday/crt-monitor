@@ -4,7 +4,7 @@
 
 This repository holds every product built on CRTDisplayKit:
 
-- CRT Monitor for Aseprite, the Aseprite extension, in `Aseprite/Extension/`. `Aseprite/NATIVE-INTEGRATION.md` is a handover and build specification for building its monitor into Aseprite itself as a live view; this repository holds no Aseprite code and no kit for building Aseprite.
+- CRT Monitor for Aseprite, the Aseprite extension, in `Aseprite/Extension/`. `Aseprite/NATIVE-INTEGRATION.md` is a guide for a coding agent that builds its monitor into Aseprite as a live view on a user's own computer; this repository holds no Aseprite code and no kit for building Aseprite.
 - `<crt-monitor>`, the web component, in `Web/`.
 - CRT Monitor for Safari, the browser extension and the Mac app that carries it, in `Browser/`. Its web extension files in `Browser/WebExtension/` are browser-neutral; anything only one browser uses goes in that browser's folder, such as `Browser/Safari/`.
 
@@ -51,7 +51,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 
 ## Native integration
 
-- `Aseprite/NATIVE-INTEGRATION.md` describes the integration and specifies its build: Aseprite's files, functions, members, and pinned line numbers by name, and the integration's own declarations, build settings, and formulas. Never copy Aseprite's own code, art, or a build into this repository; Aseprite's license forbids distributing a built Aseprite.
+- `Aseprite/NATIVE-INTEGRATION.md` guides another coding agent through the integration. Keep it general: goals, difficulties, and checks for each stage, with only the `CRTMonitor` Lua API exact. Leave out Aseprite's line numbers, file hashes, and member names, pinned versions, and the integration's own declarations. Never copy Aseprite's own code, art, or a build into this repository; Aseprite's license forbids distributing a built Aseprite.
 
 ## Verification boundary
 

@@ -10,7 +10,7 @@ CRT Monitor shows pixel art on an emulated CRT wherever you meet it: while you d
 
 CRT Monitor for Chrome will come from the same browser extension files, in `Browser/Chrome/`.
 
-[Aseprite/NATIVE-INTEGRATION.md](Aseprite/NATIVE-INTEGRATION.md) is a handover and build specification for building the extension's monitor into Aseprite itself, so that it follows every brush stroke live: what changes for the artist, the Lua API the extension already looks for, how the view works inside Aseprite, laced pictures included, how Aseprite would carry the extension without asking for permissions, and every step and check for building that Aseprite from its source.
+[Aseprite/NATIVE-INTEGRATION.md](Aseprite/NATIVE-INTEGRATION.md) is a guide for a coding agent or a developer who builds the extension's monitor into Aseprite on their own computer, so that it follows every brush stroke live: the Lua API the extension already looks for, the stages of the work, what is difficult in each, and how to check it.
 
 The [product website](docs/README.md) is a small static page in `docs/` describing the three tools and CRTDisplayKit.
 
@@ -54,7 +54,7 @@ Aseprite/
     README.txt           the guide, with the changelog, that ships with the extension
   Scripts/
     package-release.sh   builds the extension's release packages
-  NATIVE-INTEGRATION.md  the handover and build specification for the monitor's live view in Aseprite
+  NATIVE-INTEGRATION.md  the guide to building the monitor's live view into Aseprite
 Web/                     <crt-monitor>
   src/                   the element and its inspector
   vendor/                the CRTDisplayKit JavaScript engine it is built with; generated and committed
