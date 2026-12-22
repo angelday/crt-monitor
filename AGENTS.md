@@ -44,7 +44,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 ## Versions
 
 - Each product has its own version, independent of the others and of CRTDisplayKit's. Change one only when the user asks.
-- CRT Monitor for Aseprite's version is in `Aseprite/Extension/src/package.json`; `extensionVersion` in `crt-monitor.lua` and the guide's header and changelog repeat it, and `Aseprite/Extension/Tests/angelday-build.lua` checks that they agree.
+- CRT Monitor for Aseprite's version is in `Aseprite/Extension/src/package.json`; `extensionVersion` in `crt-monitor.lua` and the guide's header and changelog repeat it, and `Aseprite/Extension/Tests/version.lua` checks that they agree.
 - `CRTMonitor.version` is the native integration's Lua API number. Raise it only when the extension can no longer use an Aseprite with the previous API or the other way around.
 - `<crt-monitor>`'s version is in `Web/package.json`. Its registration contract, `static [REGISTRATION]` in `Web/src/crt-monitor.js`, rises only when two copies on one page could no longer share a registration.
 - CRT Monitor for Safari's version is `MARKETING_VERSION` on both of its targets.
@@ -75,9 +75,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 - Run a release script only when the user asks for a build or release: `Aseprite/Scripts/package-release.sh` for the Aseprite extension, `Browser/Safari/Scripts/package-release.sh` for CRT Monitor for Safari.
 - `Aseprite/Scripts/package-release.sh` builds the packages from a CRTDisplayKit checkout at `../CRTDisplayKit`, or the one `CRTDISPLAYKIT_DIR` names, and signs the macOS helper with a Developer ID Application certificate.
 - Each public Aseprite release zip carries the extension and its matching `*-source.zip` side by side; keep license notices and source instructions in the extension.
-- The personal angelday edition is permanently macOS-only and used privately by the author, without distribution to other people. Its code and `Aseprite/Extension/src/ANGELDAY.md` are public with the rest of the repository; the built edition is not published. With `--angelday`, packaging writes only the installable extension, with license notices but no separate source ZIP or `SOURCE.txt` download notice. Never bundle the Windows or Linux helpers with `--angelday`.
-- For the user's personal macOS tests, run `Aseprite/Scripts/package-release.sh --angelday`. For Windows or Linux tests, build the standard release with both `--windows-helper=<crtdisplaykit-jobs.exe>` and `--linux-helper=<crtdisplaykit>` from the same CRTDisplayKit checkout. A standard macOS-only release runs the script without arguments.
-- New personal features go behind the same flag: guard them with `angeldayFeatures`, mark their key bindings with `<!-- angelday -->`, and document them in `ANGELDAY.md`, not in the READMEs or the guide. Before a release, check that `Aseprite/Extension/src/README.md`, `Aseprite/Extension/README.txt`, and its changelog describe no angelday feature.
+- For macOS tests, run `Aseprite/Scripts/package-release.sh` without arguments, which makes a macOS-only release. For Windows or Linux tests, build with both `--windows-helper=<crtdisplaykit-jobs.exe>` and `--linux-helper=<crtdisplaykit>` from the same CRTDisplayKit checkout.
 - Committed copies (`Web/vendor/crtdisplaykit.js`, `Browser/WebExtension/crt-monitor.js`) should match commits: commit the change they are built from first, then rebuild the copy and commit it.
 
 ## Git ownership

@@ -83,30 +83,20 @@ end
 env.previewLayerTints = nil
 assert(#tinted(multicolor, viewport) == 0, 'Hidden layers paint no tint')
 
--- angelday Untouched cells: merged spans in document coordinates.
-env.previewLayerTints = { untouched = { opacity = 170, width = 160, height = 200, spans = {
-  { x = 4, y = 8, width = 8, height = 8 }, { x = 0, y = 16, width = 4, height = 8 } } } }
-local rects, colors = tinted(multicolor, viewport)
-assert(colors[1].r == 176 and colors[1].g == 0 and colors[1].b == 255 and colors[1].a == 170,
-    'Tint uses the layer color and opacity')
-assert(#rects == 2, 'One fill per span')
-assert(rects[1].x == 30 and rects[1].width == 60 and rects[1].y == 32 and rects[1].height == 32,
-    'A two-cell span covers both cells in detail, with the render\'s rows')
-assert(rects[2].y == rects[1].y + rects[1].height, 'Spans in adjacent rows share an edge')
-rects = tinted(multicolor, nil)
-assert(rects[1].x == 15 and rects[1].width == 30 and rects[1].y == 16 and rects[1].height == 16,
-    'The main monitor tint uses the render scale')
-
 -- Color clashes: the render's report, here in doubled 320-wide renderer input,
 -- lands on the same cells as document coordinates would.
 local doubled = { width = 320, height = 200, clashes = { { x = 8, y = 8, width = 8, height = 8 } } }
 local withClashes = setmetatable({ clashes = doubled }, { __index = multicolor })
 env.clashCheck = true
 env.previewLayerTints = { clashOpacity = 100 }
-rects, colors = tinted(withClashes, viewport)
+local rects, colors = tinted(withClashes, viewport)
 assert(#rects == 1 and colors[1].a == 100, 'Clash tint uses the Color clashes layer opacity')
+assert(colors[1].r == 176 and colors[1].g == 0 and colors[1].b == 255, 'Clash tint uses the layer color')
 assert(rects[1].x == 30 and rects[1].width == 30 and rects[1].y == 32 and rects[1].height == 32,
     'A doubled-input clash cell tints its logical 4x8 cell')
+rects = tinted(withClashes, nil)
+assert(rects[1].x == 15 and rects[1].width == 15 and rects[1].y == 16 and rects[1].height == 16,
+    'The main monitor tint uses the render scale')
 env.clashCheck = false
 assert(#tinted(withClashes, viewport) == 0, 'Clashes off leaves no clash tint, like the emptied layer')
 env.clashCheck = true
@@ -134,4 +124,4 @@ assert(env.dialogs.detail.bounds.x == 1800 and env.dialogs.detail.bounds.y == 13
 env.dialogs.detailBounds, env.dialogs.detail = env.Rectangle(1800, 1300, 380, 280), nil
 assert(docked(), 'Saved bounds of a docked window remain docked')
 
-print('Target cell checks passed: cell geometry, CRT rows, crop offset, main monitor scale, checkbox, Hires cells, edge clipping, clash and untouched cells tints, docking, and move detection.')
+print('Target cell checks passed: cell geometry, CRT rows, crop offset, main monitor scale, checkbox, Hires cells, edge clipping, clash tints, docking, and move detection.')

@@ -28,13 +28,6 @@ local C64Bitmap = nil
 -- program the user chose when it was not found.
 local extensionPreferences = {}
 local extensionVersion = "2.1"
--- Personal tools: the SWITCH layer toggle and Untouched cells. Release
--- packages keep this false; package-release.sh --angelday
--- sets it in the packaged copy only.
-local angeldayFeatures = false
-if angeldayFeatures and not (app.os and app.os.macos) then
-  return app.alert("This build is macOS-only. Install CRTMonitor.aseprite-extension instead.")
-end
 local authorWebsite = "https://jozsefschaffer.com/"
 local extensionPropertyKey = "jozsefschaffer/c64-picture-workshop"
 -- 2 holds VICE's settings. Version 1 held Colodore's, which do not carry
@@ -94,8 +87,6 @@ local bitmapMode = "Multicolor"
 local updatingClashLayer = false
 local clashLayerStructureAllowed = true
 local detectedBackground = nil
--- angelday: the latest Untouched cells marks for the monitored document.
-local untouchedCellsMarks = nil
 -- Laced pictures: a laced document's composite is the
 -- reconstructed intent, which the monitor splits into its two phases, renders
 -- both, and alternates at the PAL frame rate or shows blended. Its state and
@@ -966,37 +957,9 @@ local function findLayer(layers, matches)
   end
 end
 
--- Every match in stacking order, bottom to top, including layers in groups.
-local function findLayers(layers, matches, result)
-  result = result or {}
-  for _, layer in ipairs(layers) do
-    if matches(layer) then table.insert(result, layer) end
-    if layer.isGroup then findLayers(layer.layers, matches, result) end
-  end
-  return result
-end
-
-local function isSwitchLayer(layer)
-  return layer.name:find("SWITCH", 1, true) ~= nil
-end
-
--- Cells of the SWITCH layers still identical to this layer are marked in an
--- "Untouched cells" annotation layer, tracking which cells remain to retouch.
-local function isUntouchedCellsSource(layer)
-  return layer.isImage and not layer.isTilemap and layer.name:lower() == "converted original"
-end
-
-local function isUntouchedCellsLayer(layer)
-  return layer.isImage and not layer.isTilemap
-      and layer.properties(extensionPropertyKey).untouchedCells == true
-end
-
+-- Layers the monitor draws for the user, left out of what it renders.
 local function isAnnotationLayer(layer)
-  return isClashLayer(layer) or isUntouchedCellsLayer(layer)
-end
-
-local function isUntouchedCellsDestination(layer)
-  return isSwitchLayer(layer) and layer.isImage and not layer.isTilemap and not isAnnotationLayer(layer)
+  return isClashLayer(layer)
 end
 
 local function imageLayers(layers, result)
@@ -1795,7 +1758,7 @@ showAboutDialog = function()
     text = CRTMonitor and "CRT Monitor Native" or "CRT Monitor"
   }
   dialog:label {
-    text = "Version " .. extensionVersion .. (angeldayFeatures and " angelday" or "")
+    text = "Version " .. extensionVersion
   }
   dialog:separator {
     text = ""
@@ -2605,8 +2568,7 @@ local function paintCellTint(context, preview, viewport, rects, width, height, o
   context:restore()
 end
 
--- The render's clash cells while Clashes is on, and in angelday builds the
--- marked cells while the Untouched cells layer is visible.
+-- The render's clash cells while Clashes is on.
 local function paintLayerTints(context, preview, viewport)
   local tints = previewLayerTints
   if not tints then return end
@@ -2614,11 +2576,6 @@ local function paintLayerTints(context, preview, viewport)
   if clashCheck and analysis and #analysis.clashes > 0 then
     paintCellTint(context, preview, viewport, analysis.clashes, analysis.width, analysis.height,
         tints.clashOpacity)
-  end
-  local untouched = tints.untouched
-  if untouched then
-    paintCellTint(context, preview, viewport, untouched.spans, untouched.width, untouched.height,
-        untouched.opacity)
   end
 end
 
@@ -2926,171 +2883,23 @@ local function updateClashLayer(sprite, frameNumber, analysis)
   if not ok then error(failure) end
 end
 
--- Cells span 1/40 of the width and 1/25 of the height: logical 4x8 Multicolor
--- cells at 160 pixels wide, 8x8 cells at 320. Destinations are the SWITCH
--- layers in stacking order, compared whether visible or not. The lowest is the
--- base and must match the source color for color. Any pixel on a SWITCH layer
--- above it touches the cell whatever its color, so a same-colored dot there
--- marks a reviewed cell as done. The report reuses the clash report shape so
--- clashLayerImage can paint it.
-local function untouchedCellsReport(sprite, frameNumber, source, destinations)
-  if sprite.width % 40 ~= 0 or sprite.height % 25 ~= 0 then return nil end
-  local palette = sprite.palettes[1]
-  local function celPixels(layer)
-    local cel = layer:cel(frameNumber)
-    if not cel then return nil end
-    local image, bounds = cel.image, cel.bounds
-    if image.width ~= bounds.width or image.height ~= bounds.height then
-      image = Image(image)
-      image:resize { width = bounds.width, height = bounds.height, method = "nearest" }
-    end
-    return { image = image, x = bounds.x, y = bounds.y, layer = layer }
-  end
-  -- Resolved colors let an RGBA reference cel match indexed artwork.
-  local function color(pixels, x, y)
-    if not pixels then return 0 end
-    local image, px, py = pixels.image, x - pixels.x, y - pixels.y
-    if px < 0 or py < 0 or px >= image.width or py >= image.height then return 0 end
-    local red, green, blue, alpha = sourcePixelColor(image, image:getPixel(px, py), palette, sprite, pixels.layer)
-    if not red then return nil end
-    if alpha == 0 then return 0 end
-    return app.pixelColor.rgba(red, green, blue, alpha)
-  end
-
-  local sourcePixels = celPixels(source)
-  if not sourcePixels then return nil end
-  local basePixels = celPixels(destinations[1])
-  local overlayPixels = {}
-  for index = 2, #destinations do
-    local pixels = celPixels(destinations[index])
-    if pixels then table.insert(overlayPixels, pixels) end
-  end
-  local function touched(x, y)
-    if color(sourcePixels, x, y) ~= color(basePixels, x, y) then return true end
-    for _, pixels in ipairs(overlayPixels) do
-      if color(pixels, x, y) ~= 0 then return true end
-    end
-    return false
-  end
-
-  local cellWidth, cellHeight = math.floor(sprite.width / 40), math.floor(sprite.height / 25)
-  local report = { width = sprite.width, height = sprite.height, clashes = {} }
-  for top = 0, sprite.height - cellHeight, cellHeight do
-    for left = 0, sprite.width - cellWidth, cellWidth do
-      local untouched = true
-      for y = top, top + cellHeight - 1 do
-        for x = left, left + cellWidth - 1 do
-          if touched(x, y) then untouched = false; break end
-        end
-        if not untouched then break end
-      end
-      if untouched then
-        report.clashes[#report.clashes + 1] = { x = left, y = top, width = cellWidth, height = cellHeight }
-      end
-    end
-  end
-  return report
-end
-
-local function createUntouchedCellsLayer(sprite)
-  local existing = {}
-  for _, layer in ipairs(sprite.layers) do existing[layer.id] = true end
-  app.command.NewLayer { name = "Untouched cells", reference = true, top = true, ask = false }
-  local layer
-  for _, candidate in ipairs(sprite.layers) do
-    if not existing[candidate.id] and candidate.isReference then layer = candidate; break end
-  end
-  assert(layer, "Could not create an Untouched cells layer")
-  layer.parent = sprite
-  layer.stackIndex = #sprite.layers
-  layer.properties(extensionPropertyKey, { untouchedCells = true })
-  layer.opacity = 170
-  layer.isEditable = false
-  return layer
-end
-
--- Both preview windows tint cells as the editor shows the annotation layers,
--- each at its layer's opacity: clash cells whenever Clashes is on, even with
--- the Color clashes layer hidden, and in angelday builds marked cells while
--- the Untouched cells layer is visible. Runs after a render, a marks update,
--- or a layer visibility or opacity change, and repaints both windows only when
--- the tints change.
+-- Both preview windows tint clash cells at the Color clashes layer's opacity
+-- whenever Clashes is on, even with the layer hidden. Runs after a render or a
+-- layer visibility or opacity change, and repaints both windows only when the
+-- opacity changes.
 local function updateLayerTints()
-  local sprite, tints = previewSprite, nil
-  if sprite then
+  local tints = nil
+  if previewSprite then
     -- Before the layer exists, its starting opacity.
-    local clashLayer = findClashLayer(sprite.layers)
-    local clashOpacity = clashLayer and clashLayer.opacity or 170
-    local untouched = nil
-    local marks = untouchedCellsMarks
-    if angeldayFeatures and marks and marks.sprite == sprite and #marks.spans > 0 then
-      local layer = findLayer(sprite.layers, isUntouchedCellsLayer)
-      if layer and layer.isVisible then
-        untouched = { spans = marks.spans, width = marks.width, height = marks.height, opacity = layer.opacity }
-      end
-    end
-    tints = { clashOpacity = clashOpacity, untouched = untouched,
-      key = string.format("%d|%s|%s", clashOpacity, tostring(untouched and untouched.opacity),
-          tostring(untouched and untouched.spans)) }
+    local clashLayer = findClashLayer(previewSprite.layers)
+    tints = { clashOpacity = clashLayer and clashLayer.opacity or 170 }
   end
-  local previousKey = previewLayerTints and previewLayerTints.key
+  local previousOpacity = previewLayerTints and previewLayerTints.clashOpacity
   previewLayerTints = tints
-  if (tints and tints.key) ~= previousKey then
+  if (tints and tints.clashOpacity) ~= previousOpacity then
     if dialogs.preview then dialogs.preview:repaint() end
     if dialogs.detail then dialogs.detail:repaint() end
   end
-end
-
--- Same raster, tint, and undo rules as the Color clashes layer: only creating
--- the layer or a missing cel is a transaction, and never during undo/redo.
--- pixelsOnly also defers those, for updates that must not touch the active
--- site: a site change retargets an open Layer Properties window.
-local function updateUntouchedCellsLayer(sprite, frameNumber, pixelsOnly)
-  if not angeldayFeatures or emulation == "MAME" or not sprite or not frameNumber then return end
-  local layer = findLayer(sprite.layers, isUntouchedCellsLayer)
-  local source = findLayer(sprite.layers, isUntouchedCellsSource)
-  local destinations = findLayers(sprite.layers, isUntouchedCellsDestination)
-  local report = source and #destinations > 0
-      and untouchedCellsReport(sprite, frameNumber, source, destinations) or nil
-  -- Cells arrive row by row, so neighbors in a row merge into one span.
-  local spans = {}
-  for _, cell in ipairs(report and report.clashes or {}) do
-    local last = spans[#spans]
-    if last and last.y == cell.y and last.x + last.width == cell.x then
-      last.width = last.width + cell.width
-    else
-      spans[#spans + 1] = { x = cell.x, y = cell.y, width = cell.width, height = cell.height }
-    end
-  end
-  untouchedCellsMarks = { sprite = sprite, spans = spans, width = sprite.width, height = sprite.height }
-  if not layer and not report then return end
-  local image = clashLayerImage(sprite, report, frameNumber)
-  local cel = layer and layer:cel(frameNumber)
-  local needsCel = not cel or cel.image.width ~= image.width or cel.image.height ~= image.height
-      or cel.image.colorMode ~= image.colorMode or cel.position.x ~= 0 or cel.position.y ~= 0
-  if needsCel and (pixelsOnly or not clashLayerStructureAllowed) then return end
-  if not needsCel and cel.image:isEqual(image) then return end
-  local previousSprite, previousLayer, previousFrame = app.sprite, app.layer, app.frame
-  updatingClashLayer = true
-  local ok, failure = pcall(function()
-    if needsCel then
-      app.sprite = sprite
-      app.transaction("Mark Untouched Cells", function()
-        layer = layer or createUntouchedCellsLayer(sprite)
-        sprite:newCel(layer, frameNumber, image, Point(0, 0))
-      end)
-    else
-      cel.image.bytes = image.bytes
-    end
-    app.refresh()
-  end)
-  if needsCel and previousSprite then
-    app.sprite = previousSprite
-    app.layer = previousLayer
-    app.frame = previousFrame
-  end
-  updatingClashLayer = false
-  if not ok then error(failure) end
 end
 
 -- Explicit toggles control the editor layer. Ordinary refreshes respect its eye.
@@ -3151,12 +2960,6 @@ local function showMonitorHelp()
     if not laced.intent then
       row("6", "Toggle checks once the layer exists.")
     end
-    if angeldayFeatures then
-      row("7", "Show or hide the Untouched cells layer.")
-    end
-  end
-  if angeldayFeatures then
-    row("8", "Toggle all layers with SWITCH in the name.")
   end
   dialog:separator { text = "" }
   dialog:newrow()
@@ -3306,7 +3109,6 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   if onRefresh and not mame then
     local frameNumber = previewFrameNumber or (app.frame and app.frame.frameNumber)
     updateClashLayer(sprite, frameNumber, clashes)
-    updateUntouchedCellsLayer(sprite, frameNumber)
   end
   local previousBounds = nil
   -- A live monitor shows the native view instead of a canvas, and zooms
@@ -3376,8 +3178,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     local addZoomControls
     dialog = Dialog {
       -- The live view, in an Aseprite with the native integration.
-      title = (liveView and "CRT Monitor Native v" or "CRT Monitor v") .. extensionVersion
-          .. (angeldayFeatures and " angelday" or ""),
+      title = (liveView and "CRT Monitor Native v" or "CRT Monitor v") .. extensionVersion,
       resizeable = true,
       -- Updating the stock zoom readout keeps a manually resized window in place.
       autofit = not liveView and 0 or nil,
@@ -4649,9 +4450,7 @@ previewRefreshTimer = Timer {
     if needsRender then
       activeFrameRefresh()
     else
-      -- A rename can still add or remove a SWITCH or source layer, and an
-      -- annotation layer's opacity sets its monitor tint.
-      updateUntouchedCellsLayer(previewSprite, previewFrameNumber, true)
+      -- The Color clashes layer's opacity sets the monitor's tint.
       updateLayerTints()
     end
   end
@@ -4782,7 +4581,6 @@ stopPreviewTracking = function()
   dialogs.detailPreview = nil
   dialogs.detailBounds = nil
   dialogs.detailDockedPosition = nil
-  untouchedCellsMarks = nil
   previewLayerTints = nil
   laced.preview = nil
   if laced.timer.isRunning then
@@ -4836,26 +4634,12 @@ startPreviewTracking = function()
   end)
 end
 
-local function monitoredSwitchLayers()
-  if not dialogs.preview or not previewSprite or app.sprite ~= previewSprite then
-    return {}
-  end
-  return findLayers(previewSprite.layers, isSwitchLayer)
-end
-
 local function monitoredClashLayer()
   -- A laced picture's monitor has no clash checks to toggle.
   if emulation == "MAME" or laced.intent or not dialogs.preview or not previewSprite or app.sprite ~= previewSprite then
     return nil
   end
   return findClashLayer(previewSprite.layers)
-end
-
-local function monitoredUntouchedCellsLayer()
-  if emulation == "MAME" or not dialogs.preview or not previewSprite or app.sprite ~= previewSprite then
-    return nil
-  end
-  return findLayer(previewSprite.layers, isUntouchedCellsLayer)
 end
 
 function init(plugin)
@@ -4950,43 +4734,6 @@ function init(plugin)
       setClashChecking(not layer.isVisible, layer)
     end
   }
-  if angeldayFeatures then
-    plugin:newCommand {
-      id = "C64ToggleUntouchedCellsLayer",
-      title = "Toggle Untouched Cells Layer",
-      group = "view_new",
-      onenabled = function()
-        return app.isUIAvailable and monitoredUntouchedCellsLayer() ~= nil
-      end,
-      onclick = function()
-        local layer = monitoredUntouchedCellsLayer()
-        if not layer then return end
-        layer.isVisible = not layer.isVisible
-        app.refresh()
-        updateLayerTints()
-      end
-    }
-    plugin:newCommand {
-      id = "C64ToggleSwitchLayer",
-      title = "Toggle SWITCH Layers",
-      group = "view_new",
-      onenabled = function()
-        return app.isUIAvailable and #monitoredSwitchLayers() > 0
-      end,
-      onclick = function()
-        local layers = monitoredSwitchLayers()
-        if #layers == 0 then return end
-        -- Mixed states hide everything first, so the layers switch together.
-        local visible = false
-        for _, layer in ipairs(layers) do
-          if layer.isVisible then visible = true; break end
-        end
-        for _, layer in ipairs(layers) do layer.isVisible = not visible end
-        app.refresh()
-        schedulePreviewRefresh()
-      end
-    }
-  end
 end
 
 function exit(plugin)

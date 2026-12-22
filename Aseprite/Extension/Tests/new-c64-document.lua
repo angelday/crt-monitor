@@ -225,7 +225,7 @@ assert(env.extensionPreferences == preferences)
 assert(loadedModules[#loadedModules - 1] == '/extension/crtdisplaykit-helper.lua'
     and loadedModules[#loadedModules] == '/extension/c64-bitmap.lua')
 assert(commands.C64NewDocument.group == 'file_new' and commands.C64NewDocument.onenabled())
--- Every edition imports laced pairs, with or without an open document.
+-- Laced pairs can be imported with or without an open document.
 assert(commands.C64ImportLacedPair.group == 'file_import' and commands.C64ImportLacedPair.onenabled())
 -- Explicitly opening the monitor for the new tab must release its old binding.
 local selected = created[1]

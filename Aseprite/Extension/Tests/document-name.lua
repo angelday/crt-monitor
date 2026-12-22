@@ -14,7 +14,7 @@ assert(short({ filename = exact }) == exact)
 assert(short({ filename = 'a very long name for the final artwork v12.aseprite' })
     == 'a very long na...12.aseprite')
 -- Characters, not bytes, so accented names are not cut inside a character.
-local accented = short({ filename = 'József Schaffer - angelday final artwork v12.aseprite' })
+local accented = short({ filename = 'József Schaffer - final artwork v12.aseprite' })
 assert(accented == 'József Schaffe...12.aseprite' and utf8.len(accented) == 28, accented)
 -- A name that is not UTF-8 is shortened by bytes.
 local invalid = short({ filename = 'bad\255\254' .. string.rep('x', 40) })
