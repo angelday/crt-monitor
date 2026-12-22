@@ -10,7 +10,11 @@
 </head>
 <body>
   <main>
-    <h1>CRT Monitor</h1>
+    <h1>
+      <crt-monitor src="assets/crt-monitor-logo.gif" renderer="vice" input="c64" alt="CRT Monitor">
+        <img slot="fallback" src="assets/crt-monitor-logo.gif" width="336" height="44" alt="CRT Monitor">
+      </crt-monitor>
+    </h1>
     <p>Built on <a href="https://github.com/angelday/CRTDisplayKit">CRTDisplayKit</a>, CRT Monitor uses the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display.</p>
     <p>Available as:</p>
     <ul>
@@ -61,6 +65,7 @@
     <footer>
       <p>CRT Monitor is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
       <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
+      <p>The logo uses the font from User disk 2 by MAD of Xentrix, 1992.</p>
     </footer>
   </main>
 </body>
