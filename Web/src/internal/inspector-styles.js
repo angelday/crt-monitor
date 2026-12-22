@@ -43,20 +43,6 @@ export const INSPECTOR_STYLES = `
     border-bottom: 0;
 }
 
-.palette h2 {
-    margin: 0;
-    font-size: inherit;
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-    font-weight: inherit;
-}
-
-.palette h2 > :last-child {
-    color: #d4d4d4;
-}
-
 .palette ul {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -114,6 +100,15 @@ export const INSPECTOR_STYLES = `
     margin: 0;
     color: #d4d4d4;
     font-variant-numeric: tabular-nums;
+}
+
+.inspector-aspect {
+    display: grid;
+    justify-items: end;
+}
+
+#inspector-aspect-name {
+    color: #a3a3a3;
 }
 
 .inspector-playback {

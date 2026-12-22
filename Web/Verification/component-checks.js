@@ -75,8 +75,15 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(firstPanel.querySelector("#inspector-original").textContent === "7×5" &&
       firstPanel.querySelector("#inspector-rendered").textContent === `${firstInspectable.frameSize.width}×${firstInspectable.frameSize.height}` &&
       firstPanel.querySelectorAll(".palette-swatch").length === 16, "the inspector reads source geometry, CSS frame geometry, and palette");
-    check(firstPanel.querySelector("#inspector-input").textContent === "C64" &&
-      firstPanel.querySelector("#inspector-aspect").title === "True Aspect (PAL C64 pixels)", "the inspector names C64 input and its default pixel aspect");
+    check(!firstPanel.querySelector("#inspector-input") && !firstPanel.querySelector(".palette h2") &&
+      firstPanel.querySelector("#inspector-aspect").textContent === `True (${api.PIXEL_ASPECT_PRESETS.c64.toFixed(2)})` &&
+      firstPanel.querySelector("#inspector-aspect").title === "True Aspect (PAL C64 pixels)" &&
+      firstPanel.querySelector("#inspector-aspect-name").textContent === "PAL C64" && !firstPanel.querySelector("#inspector-aspect-name").hidden,
+      "the inspector shows the default pixel aspect with its ratio and name, without an input row or palette heading");
+    // Each swatch's tooltip names its color: the given palette's, or "not used" where the source has no color at that index.
+    const swatchColors = () => [...firstPanel.querySelectorAll(".palette-swatch")].map(swatch => swatch.title.split(", ")[1]);
+    const paletteColors = (colors, source) => colors.map((color, index) => source?.[index] === null ? "not used" :
+      `#${[...color].map(value => value.toString(16).padStart(2, "0")).join("").toUpperCase()}`);
     const filename = firstPanel.querySelector(".inspector-filename");
     check(filename.textContent === "First artwork" && !firstPanel.querySelector(".inspector-grip"),
       "the filename row replaces the drag handle and uses artwork text for unnamed inputs");
@@ -160,11 +167,12 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(getComputedStyle(firstInspectable.canvas).display === "none" && original.getBoundingClientRect().width > 0 &&
       trigger(firstInspectable).title === "Click for image details" && firstPanel.dataset.view === "original" &&
       filename.textContent === "canonical-indexed.png" &&
-      firstPanel.querySelector("#inspector-palette-kind").textContent === "Source" &&
+      firstPanel.querySelector("#inspector-aspect").textContent === "1:1" && firstPanel.querySelector("#inspector-aspect-name").hidden &&
+      equal(swatchColors(), paletteColors(firstInspectable.sourcePalette.map(color => color ?? [0, 0, 0]), firstInspectable.sourcePalette)) &&
       getComputedStyle(firstPanel.querySelector(".inspector-controls")).display === "none", "Original shows the caller's image and source palette without calibration controls");
     firstInspectable.removeAttribute("original-view");
     check(getComputedStyle(firstInspectable.canvas).display !== "none" &&
-      firstPanel.querySelector("#inspector-palette-kind").textContent === "Normalized", "returning to CRT restores its view and palette");
+      equal(swatchColors(), paletteColors(firstInspectable.displayPalette, firstInspectable.sourcePalette)), "returning to CRT restores its view and palette");
     firstPanel.querySelector("#inspector-crt").click();
     check(firstInspectable.mode === "pixels" && secondInspectable.mode === "display" &&
       firstPanel.querySelector("#inspector-crt").textContent === "Turn on CRT", "CRT mode is also per image");
@@ -195,8 +203,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       trigger(own).click();const ownPanel=panel(own),brightness=ownPanel.querySelector("#brightness");
       check(ownPanel.querySelector(".palette").hidden&&brightness.name==="crtGeomDeluxeBrightness"&&brightness.min==="0.1"&&brightness.max==="2"&&
         ownPanel.querySelector("#saturation").max==="4"&&ownPanel.querySelector("output").textContent==="1.00","the inspector shows CRT-Geom Deluxe's color sliders without a palette");
-      check(ownPanel.querySelector("#inspector-aspect").textContent==="True"&&ownPanel.querySelector("#inspector-aspect").title==="True Aspect (SNES pixels)","the inspector names the picture's pixel aspect");
-      check(ownPanel.querySelector("#inspector-input").textContent==="RGB","the inspector names a picture in its own colors");
+      check(ownPanel.querySelector("#inspector-aspect").textContent==="True (1.14)"&&ownPanel.querySelector("#inspector-aspect-name").textContent==="SNES"&&ownPanel.querySelector("#inspector-aspect").title==="True Aspect (SNES pixels)","the inspector names the picture's pixel aspect");
       brightness.value="1.2";brightness.dispatchEvent(new Event("input"));
       check(own.crtGeomDeluxeBrightness===1.2&&own.viceBrightness===100&&brightness.getAttribute("aria-valuetext")==="1.20","CRT-Geom Deluxe's brightness slider sets its own setting");
       own.renderer="vice";

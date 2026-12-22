@@ -1,3 +1,4 @@
+import { PIXEL_ASPECT_PRESETS } from "../../vendor/crtdisplaykit.js";
 import { CALIBRATION_ICONS } from "./inspector-icons.js";
 import { INSPECTOR_STYLES } from "./inspector-styles.js";
 
@@ -34,7 +35,7 @@ const SLIDERS = Object.freeze({
   },
 });
 
-// The pixel aspects' names, for the aspect's tooltip.
+// The pixel aspects' names, shown below the aspect.
 const PIXEL_ASPECT_NAMES = Object.freeze({
   c64: "PAL C64",
   "amiga-pal": "PAL Amiga",
@@ -75,8 +76,10 @@ const PANEL_MARKUP = `
     </button>
   </div>
   <dl class="facts">
-    <div><dt>Input</dt><dd id="inspector-input"></dd></div>
-    <div><dt>Aspect</dt><dd id="inspector-aspect"></dd></div>
+    <div>
+      <dt>Aspect</dt>
+      <dd class="inspector-aspect"><span id="inspector-aspect"></span><span id="inspector-aspect-name" hidden></span></dd>
+    </div>
     <div id="inspector-original-row"><dt>Original</dt><dd id="inspector-original"></dd></div>
     <div><dt>Rendered</dt><dd id="inspector-rendered"></dd></div>
   </dl>
@@ -87,8 +90,7 @@ const PANEL_MARKUP = `
   ].join("")}
     <span class="inspector-frame" id="inspector-frame"></span>
   </div>
-  <section class="palette" aria-labelledby="inspector-palette-heading">
-    <h2 id="inspector-palette-heading"><span>Palette</span><span id="inspector-palette-kind"></span></h2>
+  <section class="palette" aria-label="Palette">
     <ul class="palette-colors" role="list"></ul>
   </section>
   <div class="inspector-controls">${CONTROLS.map(controlMarkup).join("")}</div>
@@ -157,12 +159,11 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
   const filename = panel.querySelector(".inspector-filename");
   const closeButton = panel.querySelector(".inspector-close");
   const crt = find("inspector-crt");
-  const inputKind = find("inspector-input");
   const aspect = find("inspector-aspect");
+  const aspectName = find("inspector-aspect-name");
   const originalRow = find("inspector-original-row");
   const originalLabel = find("inspector-original");
   const renderedLabel = find("inspector-rendered");
-  const paletteKind = find("inspector-palette-kind");
   const paletteSection = panel.querySelector(".palette");
   const playback = panel.querySelector(".inspector-playback");
   const playButton = find("inspector-play");
@@ -212,13 +213,15 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
     }
     const display = picture.state.display;
     const ownColors = display?.pictureKind === "rgb";
-    inputKind.textContent = ownColors ? "RGB" : "C64";
-    inputKind.title = ownColors ? "Drawn in its own colors" : "Mapped to the C64's sixteen colors";
     const pixelAspect = display?.activePixelAspect ?? "square";
     const square = showsOriginal || !picture.aspectCorrection || pixelAspect === "square" || pixelAspect === 1;
     panel.dataset.view = showsOriginal ? "original" : "display";
-    aspect.textContent = square ? "1:1" : "True";
+    const ratio = typeof pixelAspect === "number" ? pixelAspect : PIXEL_ASPECT_PRESETS[pixelAspect];
+    aspect.textContent = square ? "1:1" : `True (${ratio.toFixed(2)})`;
     aspect.title = square ? "Square pixels" : `True Aspect (${PIXEL_ASPECT_NAMES[pixelAspect] ?? pixelAspect} pixels)`;
+    // A preset's name; a custom ratio has none.
+    aspectName.textContent = square ? "" : (PIXEL_ASPECT_NAMES[pixelAspect] ?? "");
+    aspectName.hidden = !aspectName.textContent;
     const originalSize = original?.naturalWidth
       ? { width: original.naturalWidth, height: original.naturalHeight }
       : sourceSize();
@@ -234,7 +237,6 @@ export function createDisplayInspector(picture, canvas, { sourceSize, defaultLab
     const source = picture.sourcePalette;
     const showSource = showsOriginal && source;
     const colors = showSource ? source : picture.displayPalette;
-    paletteKind.textContent = showSource ? "Source" : "Normalized";
     for (const [index, swatch] of swatches.entries()) {
       const color = colors[index];
       const used = color && (!source || source[index] !== null);
