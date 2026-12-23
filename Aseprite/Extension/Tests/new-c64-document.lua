@@ -78,7 +78,7 @@ for _, mode in ipairs({ 'Multicolor', 'Hires' }) do
   restoreProfile(sprite, sprite.saved)
   assert(env.emulation == 'VICE')
   assert(env.bitmapMode == mode and env.managedPaletteSprite == nil)
-  assert(env.viceSettings.brightness == 100 and env.viceSettings.model == '8565' and env.presentationScale == 2)
+  assert(env.viceSettings.brightness == 100 and env.viceSettings.model == '8565')
 end
 
 -- A laced picture: Hires's canvas, pixels, and grid, a Multicolor profile
@@ -105,7 +105,7 @@ local legacy = { schema = 1, managedPalette = true, bitmapMode = 'Hires', presen
   trueAspect = false, brightness = 19, contrast = 80, saturation = 70, vicIIFirstRevision = true,
   hanoverBars = true, clashCheck = false }
 restoreProfile(previous, legacy)
-assert(env.bitmapMode == 'Hires' and env.presentationScale == 3 and not env.trueAspect and not env.clashCheck)
+assert(env.bitmapMode == 'Hires' and not env.trueAspect and not env.clashCheck)
 assert(env.managedPaletteSprite == previous)
 assert(env.viceSettings.brightness == 100 and env.viceSettings.contrast == 125 and env.viceSettings.saturation == 125)
 assert(env.viceSettings.model == '6569R1')
@@ -233,6 +233,7 @@ env.app.sprite = selected
 env.previewSprite = previous
 local closedOld = false
 env.dialogs.preview = { close = function() closedOld = true; env.previewSprite = nil end }
+env.checkScreenScaling = function() return true end
 env.loadDocumentProfile = function(sprite) return sprite.saved end
 env.restoreDocumentProfile = restoreProfile
 env.refreshAdvancedPalette = function() end

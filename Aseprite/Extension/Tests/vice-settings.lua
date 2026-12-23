@@ -58,7 +58,7 @@ assert(defaults() ~= defaults(), 'Each session gets its own settings table')
 -- Unprocessed previews take VICE's window size, so revealing a reference
 -- keeps the monitor's size.
 local preview = assert(source:match("(%-%- VICE's PAL pixel aspect.-)\nshowAboutDialog = function"))
-local previewEnv = setmetatable({ Image = function(image)
+local previewEnv = setmetatable({ renderScale = 2, Image = function(image)
   local copy = { width = image.width, height = image.height }
   function copy:resize(options)
     assert(options.method == 'nearest')
@@ -68,14 +68,13 @@ local previewEnv = setmetatable({ Image = function(image)
 end }, { __index = _G })
 local unprocessed = assert(load(preview .. '\nreturn unprocessedPreviewImage', 'preview', 't', previewEnv))()
 for _, case in ipairs({
-  { 320, 200, 2, true, 600, 400 }, { 320, 200, 3, true, 900, 600 },
-  { 320, 200, 2, false, 640, 400 }, { 320, 200, 3, false, 960, 600 },
-  { 384, 272, 2, true, 720, 544 }, { 160, 200, 2, true, 300, 400 },
+  { 320, 200, true, 600, 400 }, { 320, 200, false, 640, 400 },
+  { 384, 272, true, 720, 544 }, { 160, 200, true, 300, 400 },
 }) do
-  previewEnv.presentationScale, previewEnv.trueAspect = case[3], case[4]
+  previewEnv.trueAspect = case[3]
   local image = unprocessed({ width = case[1], height = case[2] })
-  assert(image.width == case[5] and image.height == case[6],
-      string.format('%dx%d at %dx: %dx%d', case[1], case[2], case[3], image.width, image.height))
+  assert(image.width == case[4] and image.height == case[5],
+      string.format('%dx%d: %dx%d', case[1], case[2], image.width, image.height))
 end
 
 print('VICE settings checks passed: default configuration, offered settings, resource rounding, model, range ends, and VICE window sizes.')

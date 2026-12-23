@@ -12,13 +12,18 @@ if not app.isUIAvailable then
   return
 end
 
--- The monitor's dialogs, each nil while closed: preview, detail, info, help,
--- advancedOptions, about, export, and newDocument. detailBounds,
--- detailDockedPosition, and infoBounds keep where the detail and Info windows
--- reopen; previewInfo and detailPreview hold what the Info lines and the 2x
--- Detail canvas show. One table, since the main chunk is near Lua's limit of
--- 200 locals; see the README's Development Verification.
+-- The monitor's dialogs, each nil while closed: preview, info, help,
+-- advancedOptions, about, export, and newDocument. infoBounds keeps where the
+-- Info window reopens, and previewInfo holds what its lines show. One table,
+-- since the main chunk is near Lua's limit of 200 locals; see the README's
+-- Development Verification.
 local dialogs = {}
+-- Whether this Aseprite's dialogs have a method. Asking a dialog for one it
+-- does not have raises an error instead of returning nil.
+function dialogs.has(dialog, method)
+  local ok, value = pcall(function() return dialog[method] end)
+  return ok and type(value) == "function"
+end
 -- crtdisplaykit renders, writes palettes, and maps colors to canonical indices;
 -- crtdisplaykit-helper.lua runs it and reads its outputs, and c64-bitmap.lua
 -- checks bitmap cells on those indices and writes PRGs. init loads both.
@@ -27,7 +32,7 @@ local C64Bitmap = nil
 -- Aseprite's preferences for this extension; viceExecutable holds the VICE
 -- program the user chose when it was not found.
 local extensionPreferences = {}
-local extensionVersion = "2.0.1"
+local extensionVersion = "2.0.2"
 local authorWebsite = "https://jozsefschaffer.com/"
 local extensionPropertyKey = "jozsefschaffer/c64-picture-workshop"
 -- 2 holds VICE's settings. Version 1 held Colodore's, which do not carry
@@ -65,13 +70,14 @@ local advancedSettingsRefreshTimer = nil
 local previewCursorTimer = nil
 local previewCursor = nil
 local previewCursorBrush = nil
-local previewLoupePoint = nil
+local previewTargetPoint = nil
 local activeFrameRefresh = nil
 local previewLayerVisibilitySignature = nil
 local renderedContentSignature = nil
 local pendingRefreshNeedsRender = false
-local detailZoom = 2
-local presentationScale = 2
+-- Every render is 2x, in the monitor and in exported PNGs; the monitor zooms in
+-- from there.
+local renderScale = 2
 local trueAspect = true
 -- The document's emulation: "VICE" for C64 art, "MAME" for arcade art in its
 -- own colors. Chosen once per document; see showEmulationDialog.
@@ -111,15 +117,12 @@ local laced = {
 -- the helper's render. One table, for the same 200-local reason.
 local live = {
   current = nil,
-  -- The live monitor renders at 2x and zooms in from there, so it has no 3x
-  -- render or 2x Detail window.
-  scale = 2,
   -- Sprite ids whose monitor has Center off for this session. Like the
   -- Preview window's Center button, it starts on for each document, and a drag
   -- in the monitor turns it off.
   centerOff = {}
 }
--- Cell tints both preview windows paint for visible annotation layers.
+-- Cell tints the monitor paints for visible annotation layers.
 local previewLayerTints = nil
 local advancedPaletteImage = nil
 local managedPaletteSprite = nil
@@ -329,7 +332,6 @@ end
 
 local function resetSessionSettings()
   emulation = "VICE"
-  presentationScale = 2
   trueAspect = true
   viceSettings = defaultVICESettings()
   mameSettings = defaultMAMESettings()
@@ -367,9 +369,9 @@ local function refreshDocumentProfileSummary()
         and "Stores: MAME emulation, pixel aspect, curvature,"
         or "Stores: VICE emulation, palette mode, calibration, VIC-II model," }
     dialogs.info:modify { id = "profile_geometry", text = mame
-        and "calibration, scale, auto-refresh."
-        or profile.laced == true and "scale, auto-refresh, laced picture, flicker."
-        or "scale/pixels, auto-refresh, clash mode and checking, cell outline." }
+        and "calibration, auto-refresh."
+        or profile.laced == true and "True Aspect, auto-refresh, laced picture, flicker."
+        or "True Aspect, auto-refresh, clash mode and checking, cell outline." }
   end
   dialogs.info:modify { id = "profile_status", text = status }
   dialogs.info:modify { id = "profile_contents", visible = profile ~= nil }
@@ -396,7 +398,6 @@ end
 local function sessionProfile(managesPalette)
   local monitor = {
     emulation = emulation,
-    presentationScale = presentationScale,
     trueAspect = trueAspect,
     autoRefresh = autoRefresh,
     clashCheck = clashCheck,
@@ -456,7 +457,6 @@ local function restoreDocumentProfile(sprite, profile)
   -- Profiles from before the emulation choice are VICE's.
   emulation = profile.emulation == "MAME" and "MAME" or "VICE"
   mameSettings = storedMAMESettings(profile)
-  presentationScale = profile.presentationScale == 3 and 3 or 2
   trueAspect = profile.trueAspect ~= false
   viceSettings = storedVICESettings(profile)
   autoRefresh = profile.autoRefresh ~= false
@@ -496,7 +496,6 @@ local function createC64Document(mode)
       local monitor = {
         emulation = "VICE",
         bitmapMode = lacedPicture and "Multicolor" or mode,
-        presentationScale = 2,
         trueAspect = true,
         autoRefresh = true,
         clashCheck = false,
@@ -1459,8 +1458,8 @@ function laced.blend(preview)
   return blend
 end
 
--- What the monitor and 2x Detail draw: a laced render's current phase while it
--- flickers, its blend when it does not, and any other render as it is.
+-- What the monitor draws: a laced render's current phase while it flickers, its
+-- blend when it does not, and any other render as it is.
 function laced.monitorImage(rendered)
   local preview = laced.preview
   if not preview then return rendered end
@@ -1552,7 +1551,6 @@ function laced.importPair(firstPath, secondPath)
       sprite.properties(extensionPropertyKey, documentProfile(false, {
         emulation = "VICE",
         bitmapMode = "Multicolor",
-        presentationScale = 2,
         trueAspect = true,
         autoRefresh = true,
         clashCheck = false,
@@ -1722,10 +1720,9 @@ end
 -- VICE's PAL pixel aspect, as its GTK3 window multiplies it in float32.
 local palPixelAspect = string.unpack("f", string.pack("f", 0.93650794))
 
-local function unprocessedPreviewImage(image, scale)
-  scale = scale or presentationScale
-  local width = image.width * scale
-  local height = image.height * scale
+local function unprocessedPreviewImage(image)
+  local width = image.width * renderScale
+  local height = image.height * renderScale
   if trueAspect then
     -- Match VICE's window so revealing a reference keeps the same monitor
     -- size: true aspect narrows it and rounds up to whole pixels. Only
@@ -1978,11 +1975,11 @@ showExportDialog = function(rendered)
   dialogs.export = dialog
   dialog:label { text = "Rendered PNG" }
   dialog:newrow()
-  dialog:label { text = lacedPicture and "Saves both phases blended, including CRT effects and scaling."
-      or "Saves the full render at its output size, including CRT effects." }
+  dialog:label { text = lacedPicture and "Saves both phases blended at 2x, including CRT effects."
+      or "Saves the whole picture at 2x, including CRT effects." }
   dialog:newrow()
-  dialog:label { text = (mame or lacedPicture) and "Excludes the brush preview and detail crop."
-      or "Excludes the brush preview, clash marks, and detail crop." }
+  dialog:label { text = (mame or lacedPicture) and "Excludes the brush preview."
+      or "Excludes the brush preview and clash marks." }
   dialog:newrow()
   dialog:button {
     text = "Save as rendered PNG...",
@@ -2137,9 +2134,17 @@ showExportDialog = function(rendered)
   checkOrSave(nil)
 end
 
--- The CRT options' controls: in the CRT options window, or docked beside the
--- live monitor, narrower and without Forget saved settings, which Document Info
--- keeps.
+-- How this Aseprite's dialogs can stack CRT options beside the picture, inside
+-- the monitor window: in a column, which the native integration adds, or in
+-- stock Aseprite as the only page of tabs. An older Aseprite, without samerow,
+-- docks nothing: CRT options have a window.
+function live.optionsStack(dialog)
+  if dialogs.has(dialog, "column") then return "column" end
+  if dialogs.has(dialog, "tab") and dialogs.has(dialog, "samerow") then return "tabs" end
+end
+
+-- The CRT options' controls: docked in the monitor window, narrower and without
+-- Forget saved settings, which Document Info keeps, or in the CRT options window.
 function live.addCRTOptions(dialog, docked)
   local mame = emulation == "MAME"
   local function slider(id, label, min, max, value, apply)
@@ -2185,7 +2190,10 @@ function live.addCRTOptions(dialog, docked)
       end
     }
   else
-    refreshAdvancedPalette()
+    -- Hidden options get their palette when they are shown.
+    if not docked or (extensionPreferences.dockedCRTOptions and not advancedPaletteImage) then
+      refreshAdvancedPalette()
+    end
     dialog:check {
       id = "true_aspect",
       text = "True Aspect",
@@ -2304,7 +2312,7 @@ function live.percent(value)
 end
 
 -- Shows the document's settings in the CRT options' controls, after a reset or
--- when the live monitor keeps its window for another document.
+-- when the monitor keeps its window for another render.
 function live.showCRTOptions(dialog)
   if emulation == "MAME" then
     dialog:modify { id = "pixel_aspect", option = mamePixelAspectLabel(mameSettings.pixelAspect) }
@@ -2323,8 +2331,9 @@ function live.showCRTOptions(dialog)
   end
 end
 
--- Shows or hides the CRT options docked beside the live monitor, growing or
--- shrinking its window by their width.
+-- Shows or hides the CRT options docked in the monitor window, growing or
+-- shrinking it by the room they take. The picture stays where it is on the
+-- screen, and hiding takes back only what showing added.
 function live.toggleCRTOptions(dialog)
   local shown = not extensionPreferences.dockedCRTOptions
   extensionPreferences.dockedCRTOptions = shown
@@ -2332,10 +2341,19 @@ function live.toggleCRTOptions(dialog)
   local bounds, before = dialog.bounds, dialog.sizeHint
   dialog:modify { id = "crt_options", visible = shown }
   local after = dialog.sizeHint
-  local height = math.max(after.height, bounds.height + math.min(0, after.height - before.height))
+  local height, state = nil, dialogs.previewState
+  if shown then
+    height = math.max(after.height, bounds.height)
+    state.optionsGrowth = height - bounds.height
+  else
+    height = math.max(after.height, bounds.height - (state.optionsGrowth or before.height - after.height))
+  end
   dialog.bounds = Rectangle(bounds.x, bounds.y, bounds.width + after.width - before.width, height)
+  -- The palette strip has not been painted while it was hidden.
+  dialog:repaint()
 end
 
+-- CRT options in a window of their own, where the monitor can't dock them.
 showAdvancedOptions = function()
   if dialogs.advancedOptions then
     dialogs.advancedOptions:close()
@@ -2359,8 +2377,11 @@ showAdvancedOptions = function()
 
   dialogs.advancedOptions = dialog
   dialog:show { wait = false }
+  -- One and a half times its natural width, around the same center, so the
+  -- sliders and palette strip have room without the window sprawling.
   local bounds = dialog.bounds
-  dialog.bounds = Rectangle(bounds.x - math.floor(bounds.width / 2), bounds.y, bounds.width * 2, bounds.height)
+  local width = math.floor(bounds.width * 3 / 2)
+  dialog.bounds = Rectangle(bounds.x - (width - bounds.width) // 2, bounds.y, width, bounds.height)
   -- Pre-show layout can cache a canvas before its Lua paint callback is active.
   dialog:repaint()
 end
@@ -2401,8 +2422,7 @@ local function readPreviewCursor()
     return nil
   end
   local mouse = editor.mousePos
-  if pointInDialog(mouse, dialogs.preview) or pointInDialog(mouse, dialogs.detail)
-      or pointInDialog(mouse, dialogs.advancedOptions)
+  if pointInDialog(mouse, dialogs.preview) or pointInDialog(mouse, dialogs.advancedOptions)
       or pointInDialog(mouse, dialogs.about) or pointInDialog(mouse, dialogs.info)
       or pointInDialog(mouse, dialogs.help) then
     return nil
@@ -2487,22 +2507,8 @@ local function paintPreviewCursor(context, sourceWidth, sourceHeight, width, hei
   context:restore()
 end
 
-local function monitorDetail(rendered, paneWidth, paneHeight, sourceWidth, sourceHeight)
-  local point = previewLoupePoint or { x = (sourceWidth - 1) / 2, y = (sourceHeight - 1) / 2 }
-  local focusX = (point.x + 0.5) * rendered.width / sourceWidth
-  local focusY = (point.y + 0.5) * rendered.height / sourceHeight
-  local cropWidth = math.min(rendered.width, math.max(1, math.ceil(paneWidth / detailZoom)))
-  local cropHeight = math.min(rendered.height, math.max(1, math.ceil(paneHeight / detailZoom)))
-  local x = math.max(0, math.min(rendered.width - cropWidth, math.floor(focusX - cropWidth / 2)))
-  local y = math.max(0, math.min(rendered.height - cropHeight, math.floor(focusY - cropHeight / 2)))
-  return Rectangle(x, y, cropWidth, cropHeight), {
-    x = 0, y = 0, width = paneWidth, height = paneHeight,
-    sourceX = x, sourceY = y, scaleX = detailZoom, scaleY = detailZoom
-  }
-end
-
 -- Maps source coordinates to canvas pixels like the brush preview: through CRT
--- geometry, then through the detail viewport when one is given. Returns a
+-- geometry, then through the monitor's zoom when a viewport is given. Returns a
 -- function giving a source rectangle's canvas edges, and the area to clip to.
 local function previewSourceMapping(preview, viewport)
   local scaleX = preview.rendered.width / preview.sourceWidth
@@ -2525,7 +2531,7 @@ end
 -- A 1px white outline around the bitmap cell holding the pointer's last
 -- position, mapped like the brush preview. MAME's previews have no cells.
 local function paintTargetCell(context, preview, viewport)
-  local point = previewLoupePoint
+  local point = previewTargetPoint
   if not cellOutline or not point or not preview.cellWidth then return end
   local cellX = math.floor(point.x / preview.cellWidth) * preview.cellWidth
   local cellY = math.floor(point.y / preview.cellHeight) * preview.cellHeight
@@ -2576,96 +2582,6 @@ local function paintLayerTints(context, preview, viewport)
   if clashCheck and analysis and #analysis.clashes > 0 then
     paintCellTint(context, preview, viewport, analysis.clashes, analysis.width, analysis.height,
         tints.clashOpacity)
-  end
-end
-
--- Lua has no window-move events, so docking is a placement: directly below the
--- monitor, kept inside Aseprite's window unless dialogs are separate OS windows.
-local function dockDetailDialog()
-  if not dialogs.detail or not dialogs.preview then return end
-  local monitor, size = dialogs.preview.bounds, dialogs.detail.sizeHint
-  local x, y = monitor.x, monitor.y + monitor.height
-  local window = app.window
-  if window and not app.preferences.experimental.multiple_windows then
-    x = math.max(0, math.min(x, window.width - size.width))
-    y = math.max(0, math.min(y, window.height - size.height))
-  end
-  dialogs.detail.bounds = Rectangle(x, y, size.width, size.height)
-  dialogs.detailDockedPosition = { x = x, y = y }
-end
-
--- A docked window follows later monitor refreshes until the user moves it.
-local function detailIsDocked()
-  local bounds = dialogs.detail and dialogs.detail.bounds or dialogs.detailBounds
-  return dialogs.detailDockedPosition ~= nil and bounds ~= nil
-      and bounds.x == dialogs.detailDockedPosition.x and bounds.y == dialogs.detailDockedPosition.y
-end
-
-local function showDetailPreview(dock)
-  if not dialogs.detailPreview then return end
-  if dialogs.detail then
-    if dock then dockDetailDialog() end
-    dialogs.detail:repaint()
-    return
-  end
-
-  local dialog
-  dialog = Dialog {
-    title = "CRT Monitor - 2x Detail",
-    resizeable = false,
-    onclose = function()
-      if dialogs.detail == dialog then
-        dialogs.detailBounds = dialog.bounds
-        dialogs.detail = nil
-      end
-    end
-  }
-  dialog:canvas {
-    width = dialogs.detailPreview.width,
-    height = dialogs.detailPreview.height,
-    autoscaling = false,
-    hexpand = false,
-    vexpand = false,
-    onpaint = function(event)
-      local preview = dialogs.detailPreview
-      if not preview then return end
-      local crop, viewport = monitorDetail(preview.rendered, preview.width, preview.height,
-          preview.sourceWidth, preview.sourceHeight)
-      if not preview.crop or crop.x ~= preview.crop.x or crop.y ~= preview.crop.y then
-        preview.images = {}
-        preview.crop = crop
-      end
-      -- One enlarged crop per source image, so a flickering laced render
-      -- alternates two cached crops instead of resizing on every tick.
-      local source = laced.monitorImage(preview.rendered)
-      local image = preview.images[source]
-      if not image then
-        image = Image(source, crop)
-        image:resize { width = crop.width * detailZoom, height = crop.height * detailZoom, method = "nearest" }
-        preview.images[source] = image
-      end
-      local context = event.context
-      context:save()
-      context:beginPath()
-      context:rect(Rectangle(0, 0, preview.width, preview.height))
-      context:clip()
-      context.color = Color { r = 0, g = 0, b = 0, a = 255 }
-      context:fillRect(Rectangle(0, 0, preview.width, preview.height))
-      context:drawImage(image, 0, 0)
-      context:restore()
-      paintLayerTints(context, preview, viewport)
-      paintTargetCell(context, preview, viewport)
-      paintPreviewCursor(context, preview.sourceWidth, preview.sourceHeight,
-          preview.rendered.width, preview.rendered.height, viewport)
-    end
-  }
-  dialogs.detail = dialog
-  dialog:show { wait = false }
-  if dock then
-    dockDetailDialog()
-  elseif dialogs.detailBounds then
-    local sizeHint = dialog.sizeHint
-    dialog.bounds = Rectangle(dialogs.detailBounds.x, dialogs.detailBounds.y, sizeHint.width, sizeHint.height)
   end
 end
 
@@ -2883,10 +2799,9 @@ local function updateClashLayer(sprite, frameNumber, analysis)
   if not ok then error(failure) end
 end
 
--- Both preview windows tint clash cells at the Color clashes layer's opacity
--- whenever Clashes is on, even with the layer hidden. Runs after a render or a
--- layer visibility or opacity change, and repaints both windows only when the
--- opacity changes.
+-- The monitor tints clash cells at the Color clashes layer's opacity whenever
+-- Clashes is on, even with the layer hidden. Runs after a render or a layer
+-- visibility or opacity change, and repaints only when the opacity changes.
 local function updateLayerTints()
   local tints = nil
   if previewSprite then
@@ -2898,7 +2813,6 @@ local function updateLayerTints()
   previewLayerTints = tints
   if (tints and tints.clashOpacity) ~= previousOpacity then
     if dialogs.preview then dialogs.preview:repaint() end
-    if dialogs.detail then dialogs.detail:repaint() end
   end
 end
 
@@ -2936,22 +2850,23 @@ local function showMonitorHelp()
 
   local mame = emulation == "MAME"
   local liveMonitor = dialogs.previewState and dialogs.previewState.live
+  local dockedOptions = dialogs.previewState and dialogs.previewState.dockedOptions
+  -- In the order the monitor shows them.
+  row("Auto-refresh", "Update the preview as you edit.")
   if liveMonitor then
-    row("Default zoom", "Show the whole 2x render. Zoom and drag as in Aseprite's Preview.")
     row("Center", "Follow the editor's view, as the Preview's Center does. Dragging turns it off.")
-  else
-    row("2x / 3x", "Set the render and PNG size.")
-    row("Default zoom", "Return the preview to 100%. Pinch or use the wheel to zoom, and drag to pan.")
-    row("2x detail", "Zoom in around the pointer.")
   end
-  row("CRT options", (liveMonitor and "Show or hide controls for " or "Adjust ")
-      .. (mame and "color, pixel aspect and curvature." or "color, aspect and the VIC-II model."))
-  row("Refresh", "Update the preview when Auto-refresh is off.")
   if not mame and laced.intent then
     row("Flicker", "Alternate the laced phases, or show them blended.")
   elseif not mame then
     row("Clashes", "Mark invalid cells on the Color clashes layer.")
+    row("Cell outline", "Outline the cell under the pointer.")
   end
+  row("Default zoom", liveMonitor and "Show the whole 2x render. Zoom and drag as in Aseprite's Preview."
+      or "Return the preview to 100%. Pinch or use the wheel to zoom, and drag to pan.")
+  row("Refresh", "Update the preview when Auto-refresh is off.")
+  row("CRT options", (dockedOptions and "Show or hide controls for " or "Adjust ")
+      .. (mame and "color, pixel aspect and curvature." or "color, aspect and the VIC-II model."))
 
   dialog:separator { text = "Default keyboard shortcuts" }
   dialog:newrow()
@@ -3008,7 +2923,7 @@ local function showPreviewInfo()
   dialog:newrow()
   dialog:label {
     id = "profile_geometry",
-    text = "scale/pixels, auto-refresh, clash mode and checking, cell outline."
+    text = "True Aspect, auto-refresh, clash mode and checking, cell outline."
   }
   dialog:newrow()
   dialog:button {
@@ -3021,6 +2936,10 @@ local function showPreviewInfo()
   dialog:button {
     text = "Help and keyboard shortcuts",
     onclick = showMonitorHelp
+  }
+  dialog:button {
+    text = "About",
+    onclick = showAboutDialog
   }
   dialog:newrow()
   dialog:button {
@@ -3096,8 +3015,7 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   dialogs.previewInfo = {
     (sourceDescription:gsub("^Active frame ", "Frame ")),
     string.format("%dx%d -> %dx%d", inputWidth, inputHeight, rendered.width, rendered.height),
-    live.current and string.format("%dx render, zoomable", live.scale)
-        or string.format("%dx detail, %dx render", detailZoom, presentationScale),
+    string.format("%dx render, zoomable", renderScale),
     renderDescription,
     describeLaced(),
     mame and "Emulation: MAME, CRT-Geom Deluxe"
@@ -3111,24 +3029,19 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
     updateClashLayer(sprite, frameNumber, clashes)
   end
   local previousBounds = nil
-  -- A live monitor shows the native view instead of a canvas, and zooms
-  -- instead of a 2x Detail window.
+  -- A live monitor shows the native view instead of a canvas.
   local liveView = live.current ~= nil
-  local openDetail = dialogs.detail ~= nil and not liveView
-  if liveView and dialogs.detail then dialogs.detail:close() end
   local previewWidth, previewHeight = previewSize(rendered)
   -- The controls differ by bitmap mode, and MAME's by emulation.
   local layoutMode = (mame and "MAME" or lacedControls and "Laced" or bitmapMode) .. (liveView and ", live" or "")
   local previewLayoutChanged = displayedPreviewWidth ~= nil
       and (displayedPreviewWidth ~= previewWidth or displayedPreviewHeight ~= previewHeight
           or displayedBitmapMode ~= layoutMode)
-  -- A live monitor keeps its window while the layout stays, so its view keeps
-  -- its zoom and position as the document changes.
+  -- The monitor keeps its window while the layout stays, so its view keeps its
+  -- zoom and position as the document changes, and a docked slider its drag.
   local state = dialogs.previewState
-  local reuse = liveView and dialogs.preview ~= nil and state ~= nil and state.live and not previewLayoutChanged
-      and (onRefresh ~= nil) == (state.onRefresh ~= nil)
-  local zoom = not liveView and dialogs.preview and state and state.sprite == sprite
-      and not previewLayoutChanged and state.zoom or nil
+  local reuse = dialogs.preview ~= nil and state ~= nil and state.live == liveView and state.sprite == sprite
+      and not previewLayoutChanged and (onRefresh ~= nil) == (state.onRefresh ~= nil)
   if dialogs.preview and not reuse then
     previousBounds = dialogs.preview.bounds
     previewDialogsBeingReplaced[dialogs.preview] = true
@@ -3136,25 +3049,18 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   end
 
   local sourceWidth = inputWidth / (usedTwoToOnePixels and 2 or 1)
-  local detailWidth = math.min(360, rendered.width * detailZoom)
-  local detailHeight = math.min(240, rendered.height * detailZoom)
-  if dialogs.detail and (dialogs.detailPreview.width ~= detailWidth or dialogs.detailPreview.height ~= detailHeight) then
-    dialogs.detail:close()
-  end
   -- Source-pixel cells as the clash checker reads them: 4x8 for logical
   -- Multicolor pixels, 8x8 for Hires and paired Multicolor pixels.
   local ratio = sprite and sprite.pixelRatio
   local logicalPixels = usedTwoToOnePixels or sourceWidth == 160 or (ratio and ratio.width == 2 * ratio.height)
-  dialogs.detailPreview = {
-    rendered = rendered, width = detailWidth, height = detailHeight,
+  local cellGeometry = {
+    rendered = rendered, clashes = clashes,
     sourceWidth = sourceWidth, sourceHeight = inputHeight,
-    unprocessed = unprocessed, clashes = clashes,
     cellWidth = not mame and ((not hires and logicalPixels) and 4 or 8) or nil, cellHeight = 8
   }
-  local cellGeometry = dialogs.detailPreview
-  -- What the window's callbacks read, so a live monitor can update in place.
+  -- What the window's callbacks read, so the monitor can update in place.
   if not reuse then
-    state = { live = liveView, sprite = sprite, zoom = zoom }
+    state = { live = liveView, sprite = sprite }
     dialogs.previewState = state
   end
   state.rendered, state.cellGeometry, state.onRefresh = rendered, cellGeometry, onRefresh
@@ -3165,12 +3071,13 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   local dialog
   if reuse then
     dialog = dialogs.preview
-    dialog:crtmonitor(live.viewOptions(previewWidth, previewHeight, true))
+    if liveView then dialog:crtmonitor(live.viewOptions(previewWidth, previewHeight, true)) end
     local data = dialog.data
     for id, selected in pairs { auto_refresh = autoRefresh, clash_check = clashCheck,
         cell_outline = cellOutline } do
       if data[id] ~= nil and data[id] ~= selected then dialog:modify { id = id, selected = selected } end
     end
+    if onRefresh then dialog:modify { id = "refresh", enabled = not autoRefresh } end
     if state.dockedOptions then live.showCRTOptions(dialog) end
     dialog:repaint()
   else
@@ -3200,11 +3107,14 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
       end
     }
 
-    if liveView then
+    local function addPicture()
+      if not liveView then
+        addZoomControls = dialogs.addPreviewCanvas(dialog, state, previewWidth, previewHeight)
+        return
+      end
       -- The marks over the view's visible part, in its zoom: the viewport maps
-      -- rendered pixels to the context, as the 2x detail window's does. The
-      -- view composites Aseprite's own brush preview before the CRT, so the
-      -- brush needs no mark here.
+      -- rendered pixels to the context. The view composites Aseprite's own
+      -- brush preview before the CRT, so the brush needs no mark here.
       local options = live.viewOptions(previewWidth, previewHeight, true, function(event)
         local context, viewport, geometry = event.context, event.viewport, state.cellGeometry
         paintLayerTints(context, geometry, viewport)
@@ -3218,18 +3128,39 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
       end
       options.zoomLabel = zoomLabel
       dialog:crtmonitor(options)
-      -- CRT options docked beside the view; an open CRT options window gives
-      -- way to them.
-      if dialogs.advancedOptions then
-        dialogs.advancedOptions:close()
-        extensionPreferences.dockedCRTOptions = true
-      end
-      dialog:column { id = "crt_options", visible = extensionPreferences.dockedCRTOptions == true }
+    end
+
+    -- The picture, with CRT options docked right of it.
+    local stack = onRefresh and live.optionsStack(dialog) or nil
+    local optionsShown = extensionPreferences.dockedCRTOptions == true
+    state.dockedOptions = stack ~= nil
+    if stack == "tabs" then
+      -- One page needs no tab. The lines above and below it are the tabs' own,
+      -- and the one beside the hidden tab is shorter, so that one goes below.
+      dialog:tab { id = "crt_options_tab", text = "CRT options", visible = false }
       live.addCRTOptions(dialog, true)
-      dialog:endcolumn()
-      state.dockedOptions = true
+      -- Tabs always start a row, and only the widget after them can join it,
+      -- which would put the picture on the right. But endtabs starts that row
+      -- after it reads its id, so a picture added at that moment starts the row
+      -- instead, and the tabs join it.
+      local placed = false
+      dialog:endtabs(setmetatable({ align = Align.BOTTOM | Align.RIGHT, visible = optionsShown, hexpand = false }, {
+        __index = function(_, field)
+          if field ~= "id" then return nil end
+          if not placed then
+            placed = true
+            addPicture()
+          end
+          return "crt_options"
+        end
+      }))
     else
-      addZoomControls = dialogs.addPreviewCanvas(dialog, state, previewWidth, previewHeight)
+      addPicture()
+      if stack == "column" then
+        dialog:column { id = "crt_options", visible = optionsShown }
+        live.addCRTOptions(dialog, true)
+        dialog:endcolumn()
+      end
     end
 
     -- A laced intent has no bitmap checks, so no detected background either.
@@ -3250,8 +3181,11 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
           context:fillRect(Rectangle(0, 0, context.width, context.height))
           context.color = theme.text
           local prefix = "Detected BG $D021"
-          context:fillText(prefix, 0, 2)
-          local left = context:measureText(prefix).width + 6
+          -- Centers the font's 6-pixel capitals on the 12-pixel swatch, which
+          -- has 6 pixels on either side; the measured width ends in one.
+          local textTop = 4
+          context:fillText(prefix, 0, textTop)
+          local left = context:measureText(prefix).width + 5
           local index = state.backgroundIndex
           local rgb = index and canonicalC64Palette[index + 1]
           if rgb then
@@ -3259,91 +3193,19 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
             context.color = Color { r = rgb[1], g = rgb[2], b = rgb[3], a = 255 }
             context:fillRect(Rectangle(left + 1, 2, 12, 10))
             context.color = theme.text
-            context:fillText(string.format("%d %s", index, canonicalC64ColorNames[index + 1]), left + 20, 2)
+            context:fillText(string.format("%d %s", index, canonicalC64ColorNames[index + 1]), left + 20, textTop)
           else
             context.color = theme.disabled
-            context:fillText(state.missingBackground, left, 2)
+            context:fillText(state.missingBackground, left, textTop)
           end
         end
       }
     end
 
+    -- What changes the picture comes first; the row below the separator opens
+    -- the other windows.
     dialog:newrow()
-    if addZoomControls then
-      addZoomControls()
-      dialog:newrow()
-    end
     if onRefresh then
-      local function refreshRenderedPreview()
-        onRefresh()
-      end
-
-      if liveView then
-        dialog:button {
-          text = "Default zoom",
-          hexpand = false,
-          onclick = function()
-            local options = live.viewOptions(state.rendered.width, state.rendered.height, false)
-            options.resetZoom = true
-            dialog:crtmonitor(options)
-          end
-        }
-        if zoomLabel then
-          dialog:samerow():label { id = zoomLabel, text = "100%", hexpand = false }
-        end
-      else
-        dialog:button {
-          text = "2x",
-          hexpand = false,
-          onclick = function()
-            presentationScale = 2
-            saveDocumentProfile(previewSprite)
-            refreshRenderedPreview()
-          end
-        }
-        dialog:button {
-          text = "3x",
-          hexpand = false,
-          onclick = function()
-            presentationScale = 3
-            saveDocumentProfile(previewSprite)
-            refreshRenderedPreview()
-          end
-        }
-        dialog:button {
-          text = "2x detail",
-          hexpand = false,
-          onclick = function() showDetailPreview(true) end
-        }
-      end
-      dialog:newrow()
-      dialog:button {
-        text = "CRT options",
-        onclick = liveView and function() live.toggleCRTOptions(dialog) end or showAdvancedOptions
-      }
-      dialog:button {
-        text = "About",
-        onclick = showAboutDialog
-      }
-      dialog:button {
-        text = "Export",
-        onclick = function()
-          -- A laced render saves its blend, as C64 Graphics Explorer's PNG still does.
-          -- A live CRT render saves the helper's render of the same source, a
-          -- laced picture's blend included.
-          local exported = laced.preview and laced.blend(laced.preview) or state.rendered
-          if state.live and not state.unprocessed then
-            exported = live.helperRender(state.sourceImage)
-            if not exported then return end
-          end
-          showExportDialog(exported)
-        end
-      }
-      dialog:newrow()
-      dialog:separator {
-        text = ""
-      }
-      dialog:newrow()
       dialog:check {
         id = "auto_refresh",
         text = "Auto-refresh",
@@ -3359,6 +3221,9 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
             dialog:crtmonitor(live.viewOptions(state.rendered.width, state.rendered.height, false))
           end
           saveDocumentProfile(previewSprite)
+          dialog:modify { id = "refresh", enabled = not autoRefresh }
+          -- Catch up on what changed meanwhile, with Refresh now disabled.
+          if autoRefresh then schedulePreviewRefresh() end
         end
       }
       if liveView then
@@ -3400,7 +3265,6 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
               refreshPreviewInfo()
             end
             dialog:repaint()
-            if dialogs.detail then dialogs.detail:repaint() end
           end
         }
       end
@@ -3426,27 +3290,70 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
             saveDocumentProfile(previewSprite)
             -- An overlay on cached pixels: repaint without rendering again.
             dialog:repaint()
-            if dialogs.detail then dialogs.detail:repaint() end
           end
         }
       end
       dialog:newrow()
+    end
+    if addZoomControls then
+      addZoomControls()
+    elseif onRefresh then
       dialog:button {
-        text = "Document Info",
-        onclick = showPreviewInfo
+        text = "Default zoom",
+        hexpand = false,
+        onclick = function()
+          local options = live.viewOptions(state.rendered.width, state.rendered.height, false)
+          options.resetZoom = true
+          dialog:crtmonitor(options)
+        end
       }
+      if zoomLabel then
+        dialog:samerow():label { id = zoomLabel, text = "100%", hexpand = false }
+      end
+    end
+    if onRefresh then
+      -- In the zoom row. A row that starts with a button has equal cells, so
+      -- its three line up with the last row's. An older Aseprite, without
+      -- samerow, has only the two buttons there.
+      if dialogs.has(dialog, "samerow") then dialog:samerow() end
       dialog:button {
+        id = "refresh",
         text = "Refresh",
+        enabled = not autoRefresh,
         onclick = onRefresh
       }
-    else
+      dialog:newrow()
+      dialog:separator {
+        text = ""
+      }
+      dialog:newrow()
+      dialog:button {
+        text = "CRT options",
+        onclick = state.dockedOptions and function() live.toggleCRTOptions(dialog) end or showAdvancedOptions
+      }
       dialog:button {
         text = "Document Info",
         onclick = showPreviewInfo
       }
       dialog:button {
-        text = "2x detail",
-        onclick = function() showDetailPreview(true) end
+        text = "Export",
+        onclick = function()
+          -- A laced render saves its blend, as C64 Graphics Explorer's PNG still does.
+          -- A live CRT render saves the helper's render of the same source, a
+          -- laced picture's blend included.
+          local exported = laced.preview and laced.blend(laced.preview) or state.rendered
+          if state.live and not state.unprocessed then
+            exported = live.helperRender(state.sourceImage)
+            if not exported then return end
+          end
+          showExportDialog(exported)
+        end
+      }
+    else
+      dialog:newrow()
+      dialog:button {
+        text = "Document Info",
+        onclick = showPreviewInfo
       }
     end
 
@@ -3464,9 +3371,6 @@ showRenderedImage = function(sourceDescription, inputWidth, inputHeight, rendere
   displayedPreviewWidth = previewWidth
   displayedPreviewHeight = previewHeight
   displayedBitmapMode = layoutMode
-  if openDetail then
-    showDetailPreview(detailIsDocked())
-  end
   if onRefresh then
     activeFrameRefresh = onRefresh
     startPreviewTracking()
@@ -3487,13 +3391,12 @@ end
 -- draws the cached render at a different size without changing the image.
 function dialogs.addPreviewCanvas(dialog, state, width, height)
   local steps = { 1, 1.25, 1.5, 1.75, 2, 3, 4, 5, 6, 8, 12, 16, 24, 32 }
-  local image = state.rendered
-  local zoom = state.zoom or { step = 1, pinchScale = 1, x = image.width / 2, y = image.height / 2 }
-  state.zoom = zoom
+  -- state.rendered changes with every render; its size stays while the window does.
+  local zoom = { step = 1, pinchScale = 1, x = width / 2, y = height / 2 }
   local viewWidth, viewHeight = width, height
   local dragX, dragY
   -- Older Aseprite dialogs can show the readout in the reset button itself.
-  local separateZoomLabel = type(dialog.samerow) == "function"
+  local separateZoomLabel = dialogs.has(dialog, "samerow")
 
   local function zoomText()
     local percent = string.format("%d%%", steps[zoom.step] * 100)
@@ -3524,7 +3427,7 @@ function dialogs.addPreviewCanvas(dialog, state, width, height)
     hexpand = false,
     vexpand = false,
     onpaint = function(event)
-      local context = event.context
+      local context, image = event.context, state.rendered
       viewWidth, viewHeight = context.width, context.height
       local scale = steps[zoom.step]
       zoom.x = clampCenter(zoom.x, viewWidth, image.width, scale)
@@ -3578,7 +3481,7 @@ function dialogs.addPreviewCanvas(dialog, state, width, height)
       onclick = function()
         local changed = zoom.step ~= 1
         zoom.step, zoom.pinchScale = 1, 1
-        zoom.x, zoom.y = image.width / 2, image.height / 2
+        zoom.x, zoom.y = width / 2, height / 2
         if changed then dialog:modify { id = "zoom_level", text = zoomText() } end
         dialog:repaint()
       end
@@ -3637,9 +3540,9 @@ local function hiresClashReport(report, width, height, doubledPixels)
 end
 
 -- The helper's --render arguments for the document's settings, before the
--- input and output paths, at the document's scale unless another is given.
-local function helperRenderArguments(configurationPath, scale)
-  local render = { "--render", (scale or presentationScale) .. "x" }
+-- input and output paths.
+local function helperRenderArguments(configurationPath)
+  local render = { "--render", renderScale .. "x" }
   local function add(...)
     for index = 1, select("#", ...) do
       render[#render + 1] = select(index, ...)
@@ -3827,7 +3730,7 @@ function laced.render(sourceImage, sourceDescription, temporaryFileStem, onRefre
 
   local commands = {}
   for index = 1, 2 do
-    local render = { "--render", presentationScale .. "x", "--config", configurationPath }
+    local render = { "--render", renderScale .. "x", "--config", configurationPath }
     if not trueAspect then render[#render + 1] = "--square-pixels" end
     render[#render + 1] = inputs[index]
     render[#render + 1] = outputs[index]
@@ -4149,7 +4052,7 @@ end
 -- colors rounded as helperRenderArguments writes them.
 function live.options(sprite, usedTwoToOnePixels)
   local options = {
-    emulation = emulation, scale = live.scale, trueAspect = trueAspect,
+    emulation = emulation, scale = renderScale, trueAspect = trueAspect,
     doubleWidth = usedTwoToOnePixels and true or false,
     managedPalette = managedPaletteSprite == sprite and sprite.colorMode == ColorMode.INDEXED,
     exclude = live.annotationLayerIds(sprite.layers)
@@ -4181,7 +4084,7 @@ end
 
 -- CRT options reach the live view as they change, at the view's frame rate;
 -- the rest of the refresh (the managed palette, the saved profile, clash
--- checks, and the 2x detail window) waits for a pause.
+-- checks) waits for a pause.
 function live.retune()
   local state, current = dialogs.previewState, live.current
   if not (dialogs.preview and state and state.live and current) then return end
@@ -4219,7 +4122,7 @@ function live.render(onRefresh, usedTwoToOnePixels)
   live.current = { sprite = sprite, frameNumber = frameNumber, options = options, sourceImage = sourceImage }
   if raw then
     showRenderedImage(sourceDescription, sourceImage.width, sourceImage.height,
-        unprocessedPreviewImage(sourceImage, live.scale), onRefresh, usedTwoToOnePixels, reason)
+        unprocessedPreviewImage(sourceImage), onRefresh, usedTwoToOnePixels, reason)
     return
   end
 
@@ -4287,7 +4190,7 @@ function live.helperRender(sourceImage)
     local commands = {}
     for index, source in ipairs(sources) do
       source:saveAs(inputs[index])
-      local render = helperRenderArguments(configurationPath, live.scale)
+      local render = helperRenderArguments(configurationPath)
       render[#render + 1] = inputs[index]
       render[#render + 1] = outputs[index]
       commands[index] = render
@@ -4501,16 +4404,13 @@ previewCursorTimer = Timer {
     local previous = previewCursor
     previewCursor = cursor
     if cursor then
-      previewLoupePoint = { x = cursor.x, y = cursor.y }
+      previewTargetPoint = { x = cursor.x, y = cursor.y }
     end
     if (previous == nil) ~= (cursor == nil)
         or (previous and cursor and (previous.x ~= cursor.x or previous.y ~= cursor.y
             or previous.red ~= cursor.red or previous.green ~= cursor.green
             or previous.blue ~= cursor.blue or previous.brush ~= cursor.brush)) then
       dialogs.preview:repaint()
-      if dialogs.detail then
-        dialogs.detail:repaint()
-      end
     end
   end
 }
@@ -4528,9 +4428,6 @@ laced.timer = Timer {
     end
     laced.phaseIndex = 3 - laced.phaseIndex
     dialogs.preview:repaint()
-    if dialogs.detail then
-      dialogs.detail:repaint()
-    end
   end
 }
 
@@ -4575,13 +4472,9 @@ stopPreviewTracking = function()
   pendingRenderRequest = nil
   renderedContentSignature = nil
   pendingRefreshNeedsRender = false
-  if dialogs.detail then
-    dialogs.detail:close()
-  end
-  dialogs.detailPreview = nil
-  dialogs.detailBounds = nil
-  dialogs.detailDockedPosition = nil
   previewLayerTints = nil
+  -- The next document's CRT options start from its own settings.
+  advancedPaletteImage = nil
   laced.preview = nil
   if laced.timer.isRunning then
     laced.timer:stop()
@@ -4596,7 +4489,7 @@ stopPreviewTracking = function()
   end
   previewCursor = nil
   previewCursorBrush = nil
-  previewLoupePoint = nil
+  previewTargetPoint = nil
   if previewRefreshTimer.isRunning then
     previewRefreshTimer:stop()
   end
@@ -4702,6 +4595,9 @@ function init(plugin)
     end,
     onclick = function()
       local sprite = app.sprite
+      -- Every opening checks the scaling, a document with saved settings too.
+      -- The live view draws at the display's resolution, so it skips the check.
+      if not CRTMonitor and not checkScreenScaling() then return end
       if previewSprite and previewSprite ~= sprite then
         if dialogs.preview then dialogs.preview:close() else stopPreviewTracking() end
       end
@@ -4716,8 +4612,7 @@ function init(plugin)
       else
         resetSessionSettings()
         managedPaletteSprite = nil
-        -- The live view draws at the display's resolution, so it skips the screen scaling check.
-        if CRTMonitor or checkScreenScaling() then showEmulationDialog() end
+        showEmulationDialog()
       end
     end
   }

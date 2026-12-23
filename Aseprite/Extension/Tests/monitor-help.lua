@@ -31,7 +31,8 @@ for _, mode in ipairs({ 'VICE', 'MAME', 'laced' }) do
   local env = setmetatable({
     Dialog = dialog, dialogs = { previewInfo = { 'Frame 1' } }, emulation = mode,
     laced = { intent = isLaced },
-    refreshDocumentProfileSummary = function() end
+    refreshDocumentProfileSummary = function() end,
+    showAboutDialog = function() windows[#windows + 1] = 'about' end
   }, { __index = _G })
   assert(load(dialogs .. '\nshowPreviewInfo()', 'Info and help', 't', env))()
   local info = assert(windows[1])
@@ -40,9 +41,10 @@ for _, mode in ipairs({ 'VICE', 'MAME', 'laced' }) do
   open()
   assert(#windows == 2 and not info.closed)
   local help = windows[2]
-  assert(help.title == helpTitle and help.rows['2x detail'] and help.rows['CRT options'])
-  assert(help.rows['Default zoom'] and help.rows['2x / 3x'])
+  assert(help.title == helpTitle and help.rows['CRT options'] and help.rows.Refresh)
+  assert(help.rows['Default zoom'] and help.rows['Auto-refresh'])
   assert((help.rows.Clashes ~= nil) == (mode == 'VICE' and not isLaced))
+  assert((help.rows['Cell outline'] ~= nil) == (mode == 'VICE' and not isLaced))
   assert((help.rows.Flicker ~= nil) == isLaced)
   local available = {
     C64PictureWorkshop = true,
@@ -56,5 +58,8 @@ for _, mode in ipairs({ 'VICE', 'MAME', 'laced' }) do
   open()
   info.buttons.Close()
   assert(info.closed and windows[3].closed)
+  -- About opens from Document Info.
+  info.buttons.About()
+  assert(windows[4] == 'about')
 end
 print('Document Info help and default keyboard shortcuts passed for both emulations and laced pictures.')

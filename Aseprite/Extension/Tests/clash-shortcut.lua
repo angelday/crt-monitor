@@ -45,7 +45,7 @@ for _, host in ipairs({ 'windows', 'linux', 'macos' }) do
       showRenderedImage("Active frame 1", 320, 200, { width = 640, height = 400 }, redraw, false, false, nil)
     end
   ]], 'Clash shortcut on ' .. host, 't', env))()
-  env.init { path = '.', newCommand = function(_, cmd) commands[cmd.id] = cmd end }
+  env.init { path = '.', preferences = {}, newCommand = function(_, cmd) commands[cmd.id] = cmd end }
   local toggle = assert(commands.C64ToggleClashLayer)
   bind('VICE', true)
   assert(not toggle.onenabled(), 'The first checked render creates the layer')

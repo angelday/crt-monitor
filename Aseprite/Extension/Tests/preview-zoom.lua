@@ -1,7 +1,8 @@
 local file = assert(io.open("Aseprite/Extension/src/crt-monitor.lua", "rb"))
 local source = file:read("a")
 file:close()
-local implementation = assert(source:match("(function dialogs%.addPreviewCanvas.-)\n\n%-%- DisplayKit supplies"))
+local implementation = assert(source:match("\n(function dialogs%.has.-\nend)\n")) .. "\n"
+    .. assert(source:match("(function dialogs%.addPreviewCanvas.-)\n\n%-%- DisplayKit supplies"))
 
 local drawn, overlays
 local function rect(x, y, w, h)
@@ -19,8 +20,10 @@ local env = setmetatable({
 assert(load(implementation, "preview zoom", "t", env))()
 
 local image = { width = 60, height = 40, bounds = rect(0, 0, 60, 40) }
-local function open(zoom, legacy)
-  local dialog = { repaintCount = 0 }
+local function open(legacy)
+  -- Asking a real dialog for a method it lacks is an error.
+  local dialog = setmetatable({ repaintCount = 0, joined = false, readout = false }, {
+    __index = function(_, name) error("Field " .. name .. " does not exist") end })
   function dialog:canvas(widget) self.view = widget end
   function dialog:button(widget) self.reset = widget end
   if not legacy then function dialog:samerow() self.joined = true; return self end end
@@ -45,13 +48,13 @@ local function open(zoom, legacy)
     end
     assert(#overlays == 3, "all overlays use the image viewport")
   end
-  local state = { rendered = image, sourceWidth = 30, sourceHeight = 20, cellGeometry = {}, zoom = zoom }
+  local state = { rendered = image, sourceWidth = 30, sourceHeight = 20, cellGeometry = {} }
   env.dialogs.addPreviewCanvas(dialog, state, image.width, image.height)()
   dialog:repaint()
-  return dialog, state.zoom
+  return dialog, state
 end
 
-local dialog, zoom = open()
+local dialog, state = open()
 assert(dialog.joined and dialog.readout.text == "100%" and drawn.x == 0 and drawn.y == 0)
 for _, percent in ipairs { 125, 150, 175, 200 } do
   dialog.view.onwheel { x = 20, y = 16, deltaY = -1 }
@@ -62,8 +65,12 @@ dialog.view.onmousedown { x = 20, y = 16 }
 dialog.view.onmousemove { x = 30, y = 19 }
 dialog.view.onmouseup()
 assert(drawn.x == -10 and drawn.y == -13, "drag pans the zoomed image")
-local refreshed = open(zoom)
-assert(refreshed.readout.text == "200%" and drawn.x == -10 and drawn.y == -13, "same-size refresh keeps the view")
+-- The next render replaces the state's image and keeps the window.
+image = { width = 60, height = 40, bounds = rect(0, 0, 60, 40) }
+state.rendered = image
+dialog:repaint()
+assert(dialog.readout.text == "200%" and drawn.x == -10 and drawn.y == -13, "same-size refresh keeps the view")
+local refreshed = dialog
 refreshed.reset.onclick()
 assert(refreshed.readout.text == "100%" and drawn.x == 0 and drawn.y == 0)
 local count = refreshed.repaintCount
@@ -77,7 +84,7 @@ refreshed.view.onwheel { x = 20, y = 16, deltaY = 1 }
 assert(refreshed.readout.text == "2400%", "zooming out responds at the upper limit")
 assert(image.width == 60 and image.height == 40, "zoom leaves the output size intact")
 
-local legacy = open(nil, true)
+local legacy = open(true)
 assert(legacy.reset.text == "Default zoom (100%)")
 legacy.view.onwheel { x = 20, y = 16, deltaY = -1 }
 assert(legacy.reset.text == "Default zoom (125%)")

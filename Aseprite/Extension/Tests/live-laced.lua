@@ -15,11 +15,11 @@ local implementation = table.concat({
 }, '\n')
 
 local laced = { intent = false, flicker = true }
-local live = { scale = 2, annotationLayerIds = function() return { 7 } end }
+local live = { annotationLayerIds = function() return { 7 } end }
 local saved, commands, loaded, removed, alerts = {}, nil, {}, {}, {}
 local helperSucceeds = true
 local environment = setmetatable({
-  live = live, laced = laced, emulation = 'VICE', trueAspect = true,
+  live = live, laced = laced, emulation = 'VICE', trueAspect = true, renderScale = 2,
   ColorMode = { INDEXED = 'indexed', RGB = 'rgb' },
   viceSettings = { model = '8565', saturation = 1.25 },
   viceRanges = { saturation = { offset = 0, scale = 1000 } },
@@ -39,8 +39,8 @@ local environment = setmetatable({
     for index = 1, select('#', ...) do removed[select(index, ...)] = true end
   end,
   writeVICEConfiguration = function() return true end,
-  helperRenderArguments = function(configurationPath, scale)
-    return { '--render', scale .. 'x', '--config', configurationPath }
+  helperRenderArguments = function(configurationPath)
+    return { '--render', '2x', '--config', configurationPath }
   end,
   Helper = {
     run = function(list)
@@ -89,6 +89,7 @@ assert(live.eligible(sprite, 1), 'MAME renders a laced document as one picture')
 -- Options: a laced VICE picture tells the view to split it and how to show it.
 local options = live.options(sprite, false)
 assert(options.laced == nil and options.lacedFlicker == nil and options.mame, 'MAME sends no laced settings')
+assert(options.scale == 2, 'The live view renders at 2x')
 environment.emulation = 'VICE'
 options = live.options(sprite, false)
 assert(options.laced == true and options.lacedFlicker == true, 'A flickering laced picture')

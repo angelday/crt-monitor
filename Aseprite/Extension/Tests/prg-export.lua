@@ -9,7 +9,7 @@ local environment = setmetatable({
   app = { fs = { tempPath = '/tmp', joinPath = function(a, b) return a .. '/' .. b end,
     isFile = function() return true end } },
   -- These presentation/check preferences must never affect export.
-  clashCheck = false, presentationScale = 3,
+  clashCheck = false, trueAspect = false,
   makeActiveFrameImage = function()
     calls = calls + 1
     return { width = calls == 1 and 160 or 320, height = 200,

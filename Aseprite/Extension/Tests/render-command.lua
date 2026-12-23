@@ -8,7 +8,7 @@ local implementation = assert(source:match('(local function helperRenderArgument
 local commands, alerts, reports, shown, missing, inputWidth, printed = {}, {}, {}, nil, {}, nil, {}
 local helperSucceeds, helperErrors = true, {}
 local environment = setmetatable({
-  bitmapMode = 'Multicolor', clashCheck = true, renderSequence = 0, presentationScale = 2, trueAspect = true,
+  bitmapMode = 'Multicolor', clashCheck = true, renderSequence = 0, renderScale = 2, trueAspect = true,
   viceSettings = {},
   previewSprite = { pixelRatio = { width = 2, height = 1 } },
   bitmapCanvasMismatch = function() return false end,
@@ -116,16 +116,15 @@ assert(configurations == 0 and shown[8] == nil, 'No VICE configuration or clash 
 -- Exercise the extension's actual defaults on a fresh MAME render.
 local defaults = assert(source:match('(local function defaultMAMESettings%(%).-\nend)\n'))
 environment.mameSettings = assert(load(defaults .. '\nreturn defaultMAMESettings()'))()
-environment.presentationScale = 3
 render(image(320), 'frame', 'stem', nil, nil, false)
 input, output = paths(6)
-assert(same(commands[6][1], { '--render', '3x', '--renderer', 'crt-geom-deluxe', '--full-color', '--pixel-aspect',
+assert(same(commands[6][1], { '--render', '2x', '--renderer', 'crt-geom-deluxe', '--full-color', '--pixel-aspect',
     'square', '--no-curvature', input, output }), show(commands[6][1]))
 -- MAME's color sliders pass only when they change the colors, in MAME's units.
 environment.mameSettings = { pixelAspect = 'square', curvature = true, brightness = 1.2, contrast = 1, saturation = 0 }
 render(image(320), 'frame', 'stem', nil, nil, false)
 input, output = paths(7)
-assert(same(commands[7][1], { '--render', '3x', '--renderer', 'crt-geom-deluxe', '--full-color', '--pixel-aspect',
+assert(same(commands[7][1], { '--render', '2x', '--renderer', 'crt-geom-deluxe', '--full-color', '--pixel-aspect',
     'square', '--curvature', '--crt-geom-deluxe-saturation', '0.00', '--crt-geom-deluxe-brightness', '1.20', input,
     output }),
     show(commands[7][1]))

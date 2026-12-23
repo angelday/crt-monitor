@@ -5,7 +5,7 @@ local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
 local implementation = assert(source:match(
-    "(%-%- CRTDisplayKit's C64RelatedPhasePreparation%.evenColumnPairingBias.-)\n%-%- What the monitor and 2x Detail draw"))
+    "(%-%- CRTDisplayKit's C64RelatedPhasePreparation%.evenColumnPairingBias.-)\n%-%- What the monitor draws"))
 
 -- Enough of Aseprite's Image for the laced helpers: a copy or blank image of
 -- a spec, pixels() in row order, getPixel, and drawPixel.

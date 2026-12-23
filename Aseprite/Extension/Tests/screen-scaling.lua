@@ -81,8 +81,15 @@ for _, pair in ipairs({ {1, 2}, {1, 1}, {2, 2}, {3, 1}, {4, 1}, {2, nil} }) do
   assert(not chooser.Cancel, 'the emulation chooser uses the window close button')
   assert(prefs.screen_scale == pair[1] and prefs.ui_scale == pair[2] and not ticket.path)
 end
-open(2, 1, {}, { saved = true })
+open(1, 2, {}, { saved = true })
 assert(rendered and not chooser and #alerts == 0, 'saved profile should skip first-time setup')
+
+-- A saved profile still gets the scaling prompt, and dismissing it, or
+-- choosing Set, opens no monitor.
+open(2, 1, { 0 }, { saved = true })
+assert(alerts[1].title == 'CRT Monitor - Aseprite Scaling' and not rendered and not chooser)
+open(2, 1, { 1, 0 }, { saved = true })
+assert(prefs.screen_scale == 1 and prefs.ui_scale == 2 and not rendered and not chooser)
 
 open(2, 1, { 2, 1, 0 })
 assert(table.concat(alerts[1].buttons, '/') == 'Set/Why?')
@@ -116,4 +123,4 @@ local monitor = assert(source:match('\nshowRenderedImage = function.-\nend\n'))
 local canvas = assert(source:match('\nfunction dialogs%.addPreviewCanvas.-\nend\n'))
 assert(monitor:find('dialogs.addPreviewCanvas', 1, true) and canvas:find('autoscaling = false,', 1, true))
 assert(not monitor:find('ScreenScaling') and not monitor:find('screen_scaling'))
-print('Screen scaling checks passed: default pair, Why?, Set, dismissing the restart prompt, restart, canceled quit, and saved profiles.')
+print('Screen scaling checks passed: default pair, Why?, Set, dismissing the restart prompt, restart, canceled quit, and saved profiles with and without the default pair.')

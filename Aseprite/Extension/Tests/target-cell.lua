@@ -1,12 +1,12 @@
 local file = assert(io.open('Aseprite/Extension/src/crt-monitor.lua', 'rb'))
 local source = file:read('*a')
 file:close()
-local implementation = assert(source:match('(%-%- Maps source coordinates.-)\nlocal function showDetailPreview'))
+local implementation = assert(source:match('(%-%- Maps source coordinates.-)\n%-%- The editor can composite reference cels'))
 local env = setmetatable({ dialogs = {} }, { __index = _G })
 env.Rectangle = function(x, y, width, height) return { x = x, y = y, width = width, height = height } end
 env.Color = function(value) return value end
-local paint, dock, docked, tint = assert(load(implementation
-    .. '\nreturn paintTargetCell, dockDetailDialog, detailIsDocked, paintLayerTints', 'detail target cell', 't', env))()
+local paint, tint = assert(load(implementation
+    .. '\nreturn paintTargetCell, paintLayerTints', 'target cell', 't', env))()
 
 local function outline(preview, viewport)
   local rects = {}
@@ -21,17 +21,17 @@ local function outline(preview, viewport)
   return { x = top.x, y = top.y, right = right.x + 1, bottom = bottom.y + 1 }
 end
 
--- 160x200 Multicolor doubled for 2:1 display, 2x render, true aspect, 2x
--- detail: VICE's 600x400 window, 3.75 pixels per source column, two rows per row.
+-- 160x200 Multicolor doubled for 2:1 display, 2x render, true aspect, 200%
+-- zoom: VICE's 600x400 window, 3.75 pixels per source column, two rows per row.
 local multicolor = {
   rendered = { width = 600, height = 400 }, sourceWidth = 160, sourceHeight = 200,
   unprocessed = false, cellWidth = 4, cellHeight = 8
 }
 local viewport = { x = 0, y = 0, width = 360, height = 240, sourceX = 0, sourceY = 0, scaleX = 2, scaleY = 2 }
 env.cellOutline = true
-env.previewLoupePoint = nil
+env.previewTargetPoint = nil
 assert(outline(multicolor, viewport) == nil, 'No focus point means no outline')
-env.previewLoupePoint = { x = 5, y = 9 }
+env.previewTargetPoint = { x = 5, y = 9 }
 local box = outline(multicolor, viewport)
 -- Cell 4..8 x 8..16 at 7.5 canvas pixels per source column; rows follow the
 -- render's, matching the brush preview's mapping of the same pixels.
@@ -39,13 +39,13 @@ assert(box.x == 30 and box.right == 60, 'Multicolor cell spans four true-aspect 
 assert(box.y == 32 and box.bottom == 64, 'Rows follow the render without an offset')
 assert(outline(setmetatable({ cellWidth = false }, { __index = multicolor }), viewport) == nil,
     'MAME previews have no cells to outline')
--- The crop origin shifts the outline with the detail view.
+-- The outline follows the view as it pans.
 local scrolled = { x = 0, y = 0, width = 360, height = 240, sourceX = 10, sourceY = 20, scaleX = 2, scaleY = 2 }
 box = outline(multicolor, scrolled)
-assert(box.x == 10 and box.y == -8, 'Outline follows the detail crop')
--- The main monitor has no viewport: the same cell at the render's own scale.
+assert(box.x == 10 and box.y == -8, 'Outline follows the panned view')
+-- Without a viewport, the same cell at the render's own scale.
 box = outline(multicolor, nil)
-assert(box.x == 15 and box.right == 30 and box.y == 16 and box.bottom == 32, 'Main monitor uses render scale')
+assert(box.x == 15 and box.right == 30 and box.y == 16 and box.bottom == 32, 'No viewport uses the render scale')
 -- The Cell outline checkbox hides it everywhere.
 env.cellOutline = false
 assert(outline(multicolor, viewport) == nil and outline(multicolor, nil) == nil, 'Checkbox off hides the outline')
@@ -56,7 +56,7 @@ local hires = {
   rendered = { width = 640, height = 400 }, sourceWidth = 320, sourceHeight = 200,
   unprocessed = false, cellWidth = 8, cellHeight = 8
 }
-env.previewLoupePoint = { x = 319, y = 199 }
+env.previewTargetPoint = { x = 319, y = 199 }
 box = outline(hires, viewport)
 assert(box.x == 1248 and box.right == 1280 and box.y == 768 and box.bottom == 800, 'Hires uses 8x8 cells')
 
@@ -65,12 +65,12 @@ local partial = {
   rendered = { width = 100, height = 50 }, sourceWidth = 50, sourceHeight = 25,
   unprocessed = false, cellWidth = 8, cellHeight = 8
 }
-env.previewLoupePoint = { x = 49, y = 24 }
+env.previewTargetPoint = { x = 49, y = 24 }
 box = outline(partial, { x = 0, y = 0, width = 100, height = 50, sourceX = 0, sourceY = 0, scaleX = 1, scaleY = 1 })
 assert(box.x == 96 and box.right == 100 and box.y == 48 and box.bottom == 50, 'Edge cells are clipped to the image')
 
 -- Annotation tints fill cells with the layer's color and opacity, mapped like
--- the outline: the render's geometry, then the detail crop.
+-- the outline: the render's geometry, then the zoom.
 env.clashMarkerColor = { r = 176, g = 0, b = 255 }
 local function tinted(preview, viewport)
   local rects, colors = {}, {}
@@ -96,32 +96,11 @@ assert(rects[1].x == 30 and rects[1].width == 30 and rects[1].y == 32 and rects[
     'A doubled-input clash cell tints its logical 4x8 cell')
 rects = tinted(withClashes, nil)
 assert(rects[1].x == 15 and rects[1].width == 15 and rects[1].y == 16 and rects[1].height == 16,
-    'The main monitor tint uses the render scale')
+    'Without a viewport the tint uses the render scale')
 env.clashCheck = false
 assert(#tinted(withClashes, viewport) == 0, 'Clashes off leaves no clash tint, like the emptied layer')
 env.clashCheck = true
 assert(#tinted(multicolor, viewport) == 0, 'Without a clash report there is nothing to tint')
 env.previewLayerTints = nil
 
--- Docking places the detail directly below the monitor and tracks moves.
-env.app = { window = { width = 2000, height = 1200 }, preferences = { experimental = { multiple_windows = false } } }
-env.dialogs.preview = { bounds = env.Rectangle(100, 50, 700, 600) }
-env.dialogs.detail = { sizeHint = { width = 380, height = 280 } }
-dock()
-assert(env.dialogs.detail.bounds.x == 100 and env.dialogs.detail.bounds.y == 650, 'Detail sits below the monitor')
-assert(docked(), 'A freshly docked window is docked')
-env.dialogs.detail.bounds = env.Rectangle(400, 650, 380, 280)
-assert(not docked(), 'Moving the window stops it following the monitor')
--- Inside a single Aseprite window, a dock below the bottom edge is pulled back in.
-env.dialogs.preview.bounds = env.Rectangle(1800, 700, 700, 600)
-dock()
-assert(env.dialogs.detail.bounds.x == 1620 and env.dialogs.detail.bounds.y == 920, 'Single-window docks stay visible')
--- Separate OS windows may extend past the main window.
-env.app.preferences.experimental.multiple_windows = true
-dock()
-assert(env.dialogs.detail.bounds.x == 1800 and env.dialogs.detail.bounds.y == 1300, 'Multiple-window docks are not clamped')
--- A closed window's saved bounds still count.
-env.dialogs.detailBounds, env.dialogs.detail = env.Rectangle(1800, 1300, 380, 280), nil
-assert(docked(), 'Saved bounds of a docked window remain docked')
-
-print('Target cell checks passed: cell geometry, CRT rows, crop offset, main monitor scale, checkbox, Hires cells, edge clipping, clash tints, docking, and move detection.')
+print('Target cell checks passed: cell geometry, CRT rows, panning, render scale, checkbox, Hires cells, edge clipping, and clash tints.')
