@@ -1,5 +1,5 @@
 # Draws the pages' headings, white on black, from the Charsten charset sheet beside this script: the homepage's into
-# ../assets/headlines/ and the examples page's into ../examples/headlines/. Add a heading to HEADLINES, run this, and
+# assets/headlines/ and the examples page's into examples/headlines/. Add a heading to HEADLINES, run this, and
 # use the image in the page the way the other headings do.
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 SHEET = HERE / "charsten.png"
-DOCS = HERE.parent
+DOCS = HERE.parents[1]
 
 # The canonical C64 palette, CRTDisplayKit's CANONICAL_PALETTE, so input="c64" maps it exactly.
 C64 = [0x000000, 0xffffff, 0xaf3c58, 0x7ef3d6, 0xaa40f5, 0x62d532, 0x2c3dec, 0xffff46,

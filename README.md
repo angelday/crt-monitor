@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/crt-monitor-logo-vice.png">
-    <img src="docs/assets/crt-monitor-logo-vice-light.png" width="630" alt="CRT Monitor">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logos/crt-monitor-logo-vice.png">
+    <img src="docs/assets/logos/crt-monitor-logo-vice-light.png" width="630" alt="CRT Monitor">
   </picture>
 </h1>
 
@@ -77,9 +77,9 @@ Browser/                 the browser extension
   Safari/                CRT Monitor for Safari: the Xcode project, its app, and its scripts
   Scripts/               vendor-component.sh, which updates the copy of <crt-monitor>
 docs/                    the website, published with GitHub Pages; README.md covers it
-  assets/                the homepage's logo and headings, this page's logos, and a generated copy of <crt-monitor>
+  assets/                what the homepage and this page show: headings, logos, screenshots, scripts, and copies of <crt-monitor>
   examples/              the examples page and its artwork
-  sources/               the font sheets and scripts the logos and headings are drawn with
+  sources/               what the headings, logos, and screenshots are made from, in folders of the same names
 Licenses/                the GPL-2.0 and MIT license texts
 ```
 

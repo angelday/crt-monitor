@@ -7,22 +7,23 @@
   <title>CRT Monitor</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="assets/crt-monitor.js"></script>
-  <script type="module" src="assets/logo.js"></script>
-  <script type="module" src="assets/copy.js"></script>
+  <script type="module" src="assets/scripts/logo.js"></script>
+  <script type="module" src="assets/scripts/copy.js"></script>
+  <script type="module" src="assets/scripts/lightbox.js"></script>
 </head>
 <body>
   <main>
     <h1>
-      <crt-monitor id="logo" src="assets/crt-monitor-logo.png" renderer="vice" input="c64" alt="CRT Monitor">
-        <img slot="fallback" src="assets/crt-monitor-logo.png" width="336" height="44" alt="CRT Monitor">
+      <crt-monitor id="logo" src="assets/logos/crt-monitor-logo.png" renderer="vice" input="c64" alt="CRT Monitor">
+        <img slot="fallback" src="assets/logos/crt-monitor-logo.png" width="336" height="44" alt="CRT Monitor">
       </crt-monitor>
     </h1>
-    <p>Use the rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a> to show artwork as it would appear on a CRT display in your own apps and websites, or while browsing the web.</p>
-    <p>Available as:</p>
-    <ul>
-      <li>a <a href="#web">web component</a> for displaying artwork on a webpage</li>
-      <li>an <a href="#aseprite">Aseprite extension</a> for creating artwork and previewing your work directly in the app</li>
-      <li>a <a href="#browser">browser extension</a> that automatically displays artwork with a CRT effect on popular sites such as MobyGames and Lemon64</li>
+    <p>CRT rendering engines from <a href="https://vice-emu.sourceforge.io/">VICE</a> and <a href="https://www.mamedev.org/">MAME</a>, available for anyone to integrate into anything.</p>
+    <p>Use them as:</p>
+    <ul class="products">
+      <li><a href="#web"><strong>Web component</strong> <span>Displays artwork on a webpage</span></a></li>
+      <li><a href="#aseprite"><strong>Aseprite extension</strong> <span>Previews your work directly in the app as you create it</span></a></li>
+      <li><a href="#browser"><strong>Browser extension</strong> <span>Automatically displays artwork with a CRT effect on popular sites such as MobyGames and Lemon64</span></a></li>
     </ul>
 
     <section aria-labelledby="web">
@@ -32,7 +33,8 @@
           <img slot="fallback" src="examples/129117.png" width="320" height="200" alt="Strikeforce by Prowler, C64 artwork of an eagle and a snake">
         </crt-monitor>
       </figure>
-      <p>A C64 image exported as RGB, such as a PNG from an emulator or paint program, is automatically remapped to the C64's sixteen color indices, so its colors display accurately and consistently whichever palette it was exported with. It is then rendered in real time, right in the browser, with the VICE emulator's CRT engine, ported to JavaScript and WebGL 2. Click the image to show the CRT color controls and adjust its settings.</p>
+      <p>An exported C64 image is automatically remapped to the C64's sixteen color indices, so its colors display accurately and consistently whichever palette it was exported with. It is then rendered in real time, right in the browser, with the VICE emulator's CRT engine, ported to JavaScript and WebGL 2.</p>
+      <p>Click the image to show the CRT color controls and adjust its settings.</p>
       <pre><code>&lt;script type="module" src="https://angelday.github.io/crt-monitor/assets/crt-monitor-1.0.0.js"&gt;&lt;/script&gt;
 &lt;crt-monitor src="129117.png" renderer="vice" input="c64" inspector&gt;&lt;/crt-monitor&gt;</code></pre>
       <p>See <a href="examples/">how the web component works and what it can do</a>.</p>
@@ -40,17 +42,18 @@
 
     <section aria-labelledby="aseprite">
       <h2 id="aseprite" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite</span><crt-monitor src="assets/headlines/crt-monitor-for-aseprite.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/crt-monitor-for-aseprite.png" width="196" height="20" alt=""></crt-monitor></h2>
-      <p>Preview your artwork in a CRT view while you edit in Aseprite. Each edit appears after a short delay: the view updates after you place a pixel or finish a brush stroke. It does not show strokes as you draw them, a limitation of Aseprite's standard extension system.</p>
+      <p>An <a href="https://aseprite.org/" target="_blank" rel="noopener">Aseprite</a> extension that previews your artwork on a CRT monitor inside the app while you edit. It can also export C64 artwork as executable PRG files and check for color clashes in multicolor and hires modes.</p>
+      <figure>
+        <a class="lightbox" href="assets/screenshots/aseprite-crt-options.png"><img src="assets/screenshots/aseprite-crt-options.png" width="1716" height="1484" alt="CRT Monitor for Aseprite, with CRT options docked beside Butterfly by Pal, rendered with VICE's PAL CRT emulation"></a>
+      </figure>
       <p>Available for macOS, Windows, and Linux.</p>
       <p><a href="https://angelday.itch.io/crt-monitor-for-aseprite" target="_blank" rel="noopener">Get it from itch.io</a></p>
     </section>
 
     <section aria-labelledby="aseprite-native">
       <h2 id="aseprite-native" class="headline"><span class="visually-hidden">CRT Monitor for Aseprite – Native integration</span><crt-monitor src="assets/headlines/native-integration.png" renderer="vice" input="c64" alt="" aria-hidden="true"><img slot="fallback" src="assets/headlines/native-integration.png" width="212" height="40" alt=""></crt-monitor></h2>
-      <p>Integrate CRT Monitor into Aseprite as a first-class citizen. CRT Monitor then previews your artwork in real time as you draw or move layers: every stroke shows up rendered in the monitor while you're still drawing it, not after you let go. The perfect way to create and preview pixel art.</p>
-      <p>Aseprite's license lets you compile the app yourself for your own use, so we have written a guide for a programmer, or better yet, an AI agent, on how to build CRT Monitor into Aseprite. We can't offer help or support with the build itself. The guide is intentionally high level, describing only what you need to know.</p>
-      <p>Currently available for macOS.</p>
-      <p>Just paste this prompt into a coding agent, and it will do the rest:</p>
+      <p>Build CRT Monitor into Aseprite itself to preview your artwork in real time: every stroke shows up in the monitor while you're still drawing it.</p>
+      <p>Aseprite's license lets you compile the app for your own use, so we wrote an integration guide. Just paste this prompt into a coding agent on your platform of choice, and it will do the rest:</p>
       <div class="prompt">
         <pre><code id="native-prompt">Build Aseprite from source on this computer with CRT Monitor's native live view. Follow this guide: <a href="https://raw.githubusercontent.com/angelday/crt-monitor/main/Aseprite/NATIVE-INTEGRATION.md">https://raw.githubusercontent.com/angelday/crt-monitor/main/Aseprite/NATIVE-INTEGRATION.md</a></code></pre>
         <button type="button" data-copy="native-prompt" aria-label="Copy prompt" title="Copy prompt" hidden>
@@ -58,6 +61,7 @@
           <svg class="copied-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>
         </button>
       </div>
+      <p>We can't offer support with the build.</p>
     </section>
 
     <section aria-labelledby="browser">
@@ -74,7 +78,7 @@
     <footer>
       <p>CRT Monitor is maintained by <a href="https://jozsefschaffer.com/">József Schaffer</a>. It is <a href="https://github.com/angelday/crt-monitor">on GitHub</a> and is licensed under <a href="assets/GPL-2.0.txt">GPL-2.0-or-later</a>.</p>
       <p>Rendering is based on VICE's PAL CRT emulation and color processing by John Selck and groepaz, and MAME's CRT-Geom Deluxe shaders by cgwg, Themaister, and DOLLS. The example artwork belongs to its respective owners.</p>
-      <p><a href="https://csdb.dk/release/?id=129117">Strikeforce</a> by Prowler, 2014.</p>
+      <p><a href="https://csdb.dk/release/?id=129117">Strikeforce</a> by Prowler, 2014. <a href="https://c64gfx.com/image/9987665">Butterfly</a> by Pal, from <a href="https://csdb.dk/release/?id=257562">A Fayre Glow</a>, 2025.</p>
       <p>The logo uses the font from <a href="https://c64gfx.com/image/9996915">User disk 2</a> by MAD of Xentrix, 1992.</p>
       <p>The headlines use the charset from <a href="https://csdb.dk/release/?id=151359">Charsten</a> by Grip of Onslaught, 2016.</p>
     </footer>

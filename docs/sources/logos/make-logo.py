@@ -1,5 +1,5 @@
 # Draws the logos' C64 artwork from the User disk 2 big font sheet beside this script: the homepage's still logo,
-# ../assets/crt-monitor-logo.png, which ../assets/logo.js animates, and, beside this script, the rest of what
+# assets/logos/crt-monitor-logo.png, which assets/scripts/logo.js animates, and, beside this script, the rest of what
 # render-logos.mjs draws with VICE for the READMEs of this repository and CRTDisplayKit.
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 SHEET = HERE / "user-disk-2-big-font.png"
-ASSETS = HERE.parent / "assets"
+DOCS = HERE.parents[1]
 
 # The canonical C64 palette, CRTDisplayKit's CANONICAL_PALETTE, so input="c64" maps it exactly.
 C64 = [0x000000, 0xffffff, 0xaf3c58, 0x7ef3d6, 0xaa40f5, 0x62d532, 0x2c3dec, 0xffff46,
@@ -19,7 +19,7 @@ C64 = [0x000000, 0xffffff, 0xaf3c58, 0x7ef3d6, 0xaa40f5, 0x62d532, 0x2c3dec, 0xf
 # background: brightest first on black, darkest first on white. The still logo's is the first of logo.js's RAMPS, and
 # the font's own colors.
 LOGOS = {
-    ASSETS / "crt-monitor-logo.png": (BLACK, [("CRT MONITOR", (LIGHT_RED, ORANGE, BROWN))]),
+    DOCS / "assets/logos/crt-monitor-logo.png": (BLACK, [("CRT MONITOR", (LIGHT_RED, ORANGE, BROWN))]),
     HERE / "crt-monitor-logo-light.png": (WHITE, [("CRT MONITOR", (BROWN, ORANGE, LIGHT_RED))]),
     HERE / "crtdisplaykit-logo.png": (BLACK, [
         ("CRT", (LIGHT_RED, ORANGE, BROWN)),
@@ -78,7 +78,7 @@ def main():
     for path, (background, parts) in LOGOS.items():
         logo = draw(pixels, steps, background, parts)
         logo.save(path, optimize=True)
-        print(f"{path.relative_to(HERE.parent)}  {logo.width}x{logo.height}")
+        print(f"{path.relative_to(DOCS)}  {logo.width}x{logo.height}")
 
 
 main()

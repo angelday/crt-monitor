@@ -7,15 +7,15 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const { chromium } = createRequire(resolve(root, "Web/Verification/Runner/package.json"))("playwright");
 const displaykit = resolve(process.env.CRTDISPLAYKIT_DIR ?? resolve(root, "../CRTDisplayKit"));
 
 const LOGOS = [
-  ["docs/assets/crt-monitor-logo.png", root, "docs/assets/crt-monitor-logo-vice.png"],
-  ["docs/sources/crt-monitor-logo-light.png", root, "docs/assets/crt-monitor-logo-vice-light.png"],
-  ["docs/sources/crtdisplaykit-logo.png", displaykit, "docs/crtdisplaykit-logo-vice.png"],
-  ["docs/sources/crtdisplaykit-logo-light.png", displaykit, "docs/crtdisplaykit-logo-vice-light.png"],
+  ["docs/assets/logos/crt-monitor-logo.png", root, "docs/assets/logos/crt-monitor-logo-vice.png"],
+  ["docs/sources/logos/crt-monitor-logo-light.png", root, "docs/assets/logos/crt-monitor-logo-vice-light.png"],
+  ["docs/sources/logos/crtdisplaykit-logo.png", displaykit, "docs/crtdisplaykit-logo-vice.png"],
+  ["docs/sources/logos/crtdisplaykit-logo-light.png", displaykit, "docs/crtdisplaykit-logo-vice-light.png"],
 ];
 
 // VICE darkens the last pixel of a frame, which shows on white, so the artwork is drawn with this many more rows of its
