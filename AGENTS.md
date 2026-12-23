@@ -23,8 +23,7 @@ The browser extension shows C64 art only: `display.js` reads every picture as C6
 ## Direction
 
 - CRT Monitor for Chrome goes in `Browser/Chrome/`, as `Browser/README.md` describes, using `Browser/WebExtension/` as it is.
-- A website for the products may follow; it would live here too.
-- `<crt-monitor>` follows the engine: when CRTDisplayKit's JavaScript engine changes, rebuild `Web/vendor/` with `engine.sh`, then rebuild the browser extension's copy.
+- `<crt-monitor>` follows the engine: when CRTDisplayKit's JavaScript engine changes, rebuild `Web/vendor/` with `engine.sh`, then rebuild the browser extension's copy and the website's, `docs/assets/crt-monitor.js`.
 
 ## Documentation style
 

@@ -56,7 +56,7 @@ Choose "File → New C64 Document..." to start new artwork, then select Multicol
 
 Press "Ctrl+Shift+M" to open CRT Monitor for the active document. On macOS, use "Control" for this shortcut.
 
-For a document without saved settings, choose which emulation to use: VICE (Commodore 64) for C64 art, or MAME (Arcade) for any other pixel art (see MAME (Arcade) below). It looks at what the current frame shows first and marks one as suggested: up to 16 colors suggest VICE, and more colors or partially transparent pixels suggest MAME, since VICE would show them without CRT effects. Reference layers, and anything covered by artwork above it, are left out. The document keeps the choice; "Forget saved settings", in CRT options or "Document Info", lets you choose again. Documents made with "File → New C64 Document..." and documents set up with an earlier version use VICE.
+For a document without saved settings, choose which emulation to use: VICE (Commodore 64) for C64 art, or MAME (Arcade) for any other pixel art (see MAME (Arcade) below). It looks at what the current frame shows first and marks one as suggested: up to 16 colors suggest VICE, and more colors or partially transparent pixels suggest MAME, since VICE would show them without CRT effects. Reference layers, and anything covered by artwork above it, are left out. The document keeps the choice; "Forget saved settings", in Document Info, lets you choose again. Documents made with "File → New C64 Document..." and documents set up with an earlier version use VICE.
 
 With VICE, choose "Bitmap mode → Multicolor" or "Hires", then choose how to handle the palette:
 
