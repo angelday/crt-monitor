@@ -12,7 +12,7 @@ The extension needs no changes. It looks for a `CRTMonitor` table in Aseprite's 
 - Pinch and wheel zoom, dragging to pan, and **Center**, which follows the editor as Aseprite's Preview window does.
 - Laced pictures play live, both phases following the stroke.
 - **CRT options** dock beside the picture.
-- One app with the extension built in, a release of it whose helper matches the live view.
+- One app with the extension built in, a release of it whose helper matches the live view, and with Aseprite's icon in pink, to tell it from a regular Aseprite.
 
 The extension still owns the window, its controls, the saved settings, the clash checks, and export. Export always goes through the helper, which is why the live picture has to match the helper's.
 
@@ -22,7 +22,7 @@ The extension still owns the window, its controls, the saved settings, the clash
 - **Aseprite.** Build Aseprite v1.3.18.7, the release this integration has been done with. Take its source, with its submodules, and follow its own `INSTALL.md` for the compiler, CMake, Ninja, and Skia. Use another release only if the user asks for one, and tell them it is untested.
 - **The extension and CRTDisplayKit.** [`Extension/releases.txt`](Extension/releases.txt) lists each release of the extension with the commit of this repository it was built from and the CRTDisplayKit revision of its helper. Use the last line: the extension from this repository at that commit, and CRTDisplayKit at that revision, so that the live picture matches the helper's, which Export writes. CRTDisplayKit's C++ core is in `Cpp/`, and [its README](https://github.com/angelday/CRTDisplayKit/blob/main/Cpp/README.md) covers building it.
 - **Platform.** This has been done on macOS. Nothing in the design is limited to macOS except the native view in stage 6, but Windows and Linux are untested. Tell the user so.
-- **The user's own Aseprite.** Leave any installed copy alone and build beside it, as an app with its own name. Both use the same user folder, so run your tests with `ASEPRITE_USER_FOLDER` set to a temporary one.
+- **The user's own Aseprite.** Leave any installed copy alone and build beside it, as an app with its own name, icon, and, on macOS, bundle identifier, so the Dock, Finder, and Open With keep the two apart. Both use the same user folder, so run your tests with `ASEPRITE_USER_FOLDER` set to a temporary one.
 
 Put the integration behind a build option, and prefer adding code to changing Aseprite's. Without the option Aseprite should build exactly as before, and a small, additive change is much easier to move to the next release.
 
@@ -88,14 +88,16 @@ Each stage leaves something that works and can be checked. Finish one, including
 
 ### 1. Build Aseprite with the Extension Inside
 
-Build and start the plain source first, so a toolchain problem can't be mistaken for one of yours. Then put the extension in the app.
+Build and start the plain source first, so a toolchain problem can't be mistaken for one of yours. Then put the extension in the app and give the app its pink icon.
 
 - Aseprite loads every extension in its own `data/extensions` folder, as it loads its theme and palettes, and doesn't let the user uninstall them. Put the extension there as a release lays it out: the files `Aseprite/Scripts/package-release.sh` puts in the extension at the pinned commit, with their license notices, and the helper under `bin/`. A local build needs no signing and no `SOURCE.txt`.
 - Build the helper from the pinned CRTDisplayKit as a release does: CRTDisplayKit's Swift `crtdisplaykit` product, with its resource bundle, on macOS, and its C++ CLI elsewhere. The comparisons in later stages use it too.
 - Make placing the extension part of the build, so that every build of the app carries it.
 - Aseprite also loads the user folder's extensions, without checking names. If the user has the extension installed in their regular Aseprite, the app would run both copies. Have the app load only its own copy of an extension it carries, behind the build option like the rest of the integration.
+- The app's icon is Aseprite's own, recolored pink as part of the build. Start from the large icon in Aseprite's source, `data/icons/hd/asehd.png`, and map each opaque pixel by its luminance, from 0 to 1 with Rec. 709 weights on the sRGB values, onto a ramp: `#2E0F22` at 0, `#7A335C` at 0.38, `#E85C98` at 0.57, and `#FFD6E7` at 1. The outline and eyes turn plum, the blue-gray base hot pink, and the white face light pink. Leave partly transparent pixels, the shadow and the smooth edges, as they are.
+- Pack the pink icon in the sizes the platform asks for, and use it wherever the app shows its own icon. On macOS the source has no `.icns` for the app, although its `Info.plist` names one, so a plain build has no icon. Windows takes the icon from the `.ico` in the app's resources, and Linux from the PNGs in `data/icons`.
 
-**Check:** in a headless run with a temporary user folder, the extension loads from the app, and its helper renders a sample picture. Add a copy of the extension to that user folder, and only the app's copy loads.
+**Check:** in a headless run with a temporary user folder, the extension loads from the app, and its helper renders a sample picture. Add a copy of the extension to that user folder, and only the app's copy loads. Look at the icon at its largest and smallest sizes: it is pink, with clean edges and its shadow still gray.
 
 ### 2. Render in Process
 
@@ -170,4 +172,4 @@ Set `laced = true` when it works.
 - In the app, the monitor's title reads **CRT Monitor Native**, and **Export → Save as rendered PNG** matches the live picture.
 - The user has tried what a script can't: drawing, zooming, moving windows over the monitor, and flicker. Say which of these you couldn't check yourself.
 
-Then tell the user where the built app is, which checks passed, that it has the extension inside and shares its settings with their regular Aseprite, that it is for their own use only, and how to build it again. To update the extension, build again from the new last line of `releases.txt`. For a newer Aseprite, start from its fresh source, move the changes over, and repeat the checks.
+Then tell the user where the built app is, which checks passed, that it is the one with the pink icon, that it has the extension inside and shares its settings with their regular Aseprite, that it is for their own use only, and how to build it again. To update the extension, build again from the new last line of `releases.txt`. For a newer Aseprite, start from its fresh source, move the changes over, and repeat the checks.
