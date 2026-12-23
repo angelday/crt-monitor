@@ -10,7 +10,7 @@ const repository = new URL("../../", import.meta.url);
 const {version} = JSON.parse(await readFile(new URL("Web/package.json", repository), "utf8"));
 
 test("the snippets people copy load the current version's file", async () => {
-  for (const page of ["README.md", "Web/README.md", "docs/index.html", "docs/examples/index.html"]) {
+  for (const page of ["README.md", "Web/README.md", "docs/examples/index.html"]) {
     const text = await readFile(new URL(page, repository), "utf8");
     const files = [...text.matchAll(/https:\/\/angelday\.github\.io\/crt-monitor\/assets\/(crt-monitor[^"&]*\.js)/g)];
     assert.notEqual(files.length, 0, page);

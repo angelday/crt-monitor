@@ -94,6 +94,35 @@ a:hover {
   color: #b9c2ff;
 }
 
+/* A link drawn as a black button. Its arrow follows the last word, kept on its line by a no-break space, and is
+   decorative, so it has empty alternative text where browsers support that. */
+a.button,
+a.button:visited {
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: 0.75rem;
+  background: #000;
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: color 150ms;
+}
+
+a.button::after {
+  content: "\a0→";
+  content: "\a0→" / "";
+}
+
+a.button:hover {
+  color: #b9c2ff;
+}
+
+a.button:focus-visible {
+  outline: 2px solid var(--page-link);
+  outline-offset: 2px;
+}
+
 /* The homepage's three products, each a black button that jumps to its section. */
 .products {
   display: grid;

@@ -12,7 +12,7 @@ Web/scripts/component.sh build esm docs/assets/crt-monitor.js --require-committe
 Web/scripts/component.sh check docs/assets/crt-monitor.js
 ```
 
-Other people's pages load `assets/crt-monitor-<version>.js`, one file for each version of the element. A published one never changes and is never deleted, so a page that names it keeps the same build. To publish a new version, raise it in `Web/package.json` and `Web/package-lock.json`, change the number in the snippets of both pages, the repository's README, and `Web/README.md`, commit, and build its file beside the others:
+Other people's pages load `assets/crt-monitor-<version>.js`, one file for each version of the element. A published one never changes and is never deleted, so a page that names it keeps the same build. To publish a new version, raise it in `Web/package.json` and `Web/package-lock.json`, change the number in the snippets of the examples page, the repository's README, and `Web/README.md`, commit, and build its file beside the others:
 
 ```sh
 Web/scripts/component.sh build esm docs/assets/crt-monitor-1.0.0.js --require-committed
